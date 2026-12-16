@@ -8,6 +8,10 @@ voc_meta = open('vocacao-sheet.json').read()
 mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode() if os.path.exists('mob-sheet.png') else open('mob-sheet.png.b64').read().strip()
 map_data = open('map-data.json').read()
 game_js = open('game.js').read()
+cinematic_js = open('cinematic-vfx.js').read()
+cinematic_atlas = open('cinematic-atlas.webp.b64').read().strip()
+cinematic_rects = open('cinematic-atlas.json').read()
+forest_js = open('forest.js').read()
 pixelfx_js = ''  # efeitos próprios + shader de bloom; bundle Pixel VFX fora (peso/performance)
 
 html = f"""<!DOCTYPE html>
@@ -273,10 +277,12 @@ html = f"""<!DOCTYPE html>
     <option value="clusterA_z8">Galeria A · Z8</option>
     <option value="clusterA_z9">Galeria A · Z9</option>
     <option value="clusterB_z8">Galeria B · Z8</option>
+    <option value="forest_z7">Floresta Styller · dia</option>
   </select>
   <div class="menu-label">Teste e ajustes</div>
   <div class="controls">
     <button id="btn-settings" aria-expanded="false">Ajustes</button>
+    <button id="btn-vfx-gallery">Galeria de magias</button>
   </div>
   <div class="settings" id="settings-panel">
     <button id="btn-exhaust">Exaustão: ON</button>
@@ -286,6 +292,10 @@ html = f"""<!DOCTYPE html>
   </div>
 </div>
 
+<div id="vfx-gallery" hidden style="position:fixed;z-index:30;bottom:128px;left:50%;transform:translateX(-50%);width:min(95vw,480px);background:#231b18ef;border:1px solid #ac8b58;padding:8px;border-radius:9px">
+  <select id="vfx-spell" aria-label="Magia para visualizar" style="width:100%;padding:8px;background:#292117;color:#ffe6b5;font-size:16px"></select>
+  <div class="controls"><button id="btn-vfx-play">Reproduzir</button><button id="btn-vfx-repeat">Repetir: OFF</button><button id="btn-vfx-close">Fechar</button></div>
+</div>
 <div id="longpress-ring"></div>
 <div id="outfit-panel" role="dialog" aria-label="Select Outfit">
   <div class="outfit-title">Select Outfit</div>
@@ -351,6 +361,8 @@ html = f"""<!DOCTYPE html>
 </div></div>
 <script>
 window.MAP_DATA = {map_data};
+window.SPELL_CINEMATIC_ATLAS = "data:image/webp;base64,{cinematic_atlas}";
+window.SPELL_CINEMATIC_RECTS = {cinematic_rects};
 window.AREA_MAPS = {build_areas()};
 window.SHEET_DATA_URI = "data:image/png;base64,{sheet_b64}";
 window.VOC_SHEET_DATA_URI = "data:image/png;base64,{voc_b64}";
@@ -359,6 +371,10 @@ window.MOB_SHEET_DATA_URI = "data:image/png;base64,{mob_b64}";
 </script>
 <script>
 {pixelfx_js}
+</script>
+<script>
+{forest_js}
+{cinematic_js}
 </script>
 <script>
 {game_js}
