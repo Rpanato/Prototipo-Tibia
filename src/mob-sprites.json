@@ -1,0 +1,1221 @@
+{
+ "sheet": "mob-sheet.png",
+ "sheet_size": [
+  768,
+  320
+ ],
+ "cell": [
+  64,
+  64
+ ],
+ "layout": "one row per mob (order in 'mobs'); columns = dir*frames+frame; dir 0=north 1=east 2=south 3=west",
+ "mobs": {
+  "demon": {
+   "name": "Demon",
+   "looktype": 35,
+   "xml": "Baiak-New-styller/data/monster/Demons/demon.xml",
+   "tamanho": [
+    64,
+    64
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "exact_size": 64,
+   "tiles": [
+    2,
+    2
+   ],
+   "dirs": 4,
+   "dir_names": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ],
+   "frames": 3,
+   "layers": 1,
+   "shift": [
+    0,
+    0
+   ],
+   "content_bbox": [
+    0,
+    0,
+    64,
+    64
+   ]
+  },
+  "ferumbras": {
+   "name": "Ferumbras",
+   "looktype": 229,
+   "xml": "Baiak-New-styller/data/monster/Bosses/ferumbras.xml",
+   "tamanho": [
+    64,
+    64
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "exact_size": 62,
+   "tiles": [
+    2,
+    2
+   ],
+   "dirs": 4,
+   "dir_names": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ],
+   "frames": 3,
+   "layers": 1,
+   "shift": [
+    8,
+    8
+   ],
+   "content_bbox": [
+    0,
+    0,
+    64,
+    64
+   ]
+  },
+  "dragon_lord": {
+   "name": "Dragon Lord",
+   "looktype": 39,
+   "xml": "Baiak-New-styller/data/monster/Dragons/dragon lord.xml",
+   "tamanho": [
+    64,
+    64
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "exact_size": 64,
+   "tiles": [
+    2,
+    2
+   ],
+   "dirs": 4,
+   "dir_names": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ],
+   "frames": 3,
+   "layers": 1,
+   "shift": [
+    0,
+    0
+   ],
+   "content_bbox": [
+    0,
+    0,
+    64,
+    64
+   ]
+  },
+  "frost_dragon": {
+   "name": "Frost Dragon",
+   "looktype": 248,
+   "xml": "Baiak-New-styller/data/monster/Dragons/frost dragon.xml",
+   "tamanho": [
+    64,
+    64
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "exact_size": 63,
+   "tiles": [
+    2,
+    2
+   ],
+   "dirs": 4,
+   "dir_names": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ],
+   "frames": 3,
+   "layers": 1,
+   "shift": [
+    0,
+    0
+   ],
+   "content_bbox": [
+    0,
+    0,
+    64,
+    64
+   ]
+  },
+  "behemoth": {
+   "name": "Behemoth",
+   "looktype": 55,
+   "xml": "Baiak-New-styller/data/monster/Cyclopes and Giants/behemoth.xml",
+   "tamanho": [
+    64,
+    64
+   ],
+   "size": [
+    64,
+    64
+   ],
+   "exact_size": 61,
+   "tiles": [
+    2,
+    2
+   ],
+   "dirs": 4,
+   "dir_names": [
+    "north",
+    "east",
+    "south",
+    "west"
+   ],
+   "frames": 3,
+   "layers": 1,
+   "shift": [
+    0,
+    0
+   ],
+   "content_bbox": [
+    0,
+    0,
+    64,
+    64
+   ]
+  }
+ },
+ "sprites": {
+  "demon_0_0": {
+   "mob": "demon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 0,
+   "rect": [
+    0,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_0_1": {
+   "mob": "demon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 1,
+   "rect": [
+    64,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_0_2": {
+   "mob": "demon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 2,
+   "rect": [
+    128,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_1_0": {
+   "mob": "demon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 0,
+   "rect": [
+    192,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_1_1": {
+   "mob": "demon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 1,
+   "rect": [
+    256,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_1_2": {
+   "mob": "demon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 2,
+   "rect": [
+    320,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_2_0": {
+   "mob": "demon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 0,
+   "rect": [
+    384,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_2_1": {
+   "mob": "demon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 1,
+   "rect": [
+    448,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_2_2": {
+   "mob": "demon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 2,
+   "rect": [
+    512,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_3_0": {
+   "mob": "demon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 0,
+   "rect": [
+    576,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_3_1": {
+   "mob": "demon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 1,
+   "rect": [
+    640,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "demon_3_2": {
+   "mob": "demon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 2,
+   "rect": [
+    704,
+    0,
+    64,
+    64
+   ],
+   "looktype": 35,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_0_0": {
+   "mob": "ferumbras",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 0,
+   "rect": [
+    0,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_0_1": {
+   "mob": "ferumbras",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 1,
+   "rect": [
+    64,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_0_2": {
+   "mob": "ferumbras",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 2,
+   "rect": [
+    128,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_1_0": {
+   "mob": "ferumbras",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 0,
+   "rect": [
+    192,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_1_1": {
+   "mob": "ferumbras",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 1,
+   "rect": [
+    256,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_1_2": {
+   "mob": "ferumbras",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 2,
+   "rect": [
+    320,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_2_0": {
+   "mob": "ferumbras",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 0,
+   "rect": [
+    384,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_2_1": {
+   "mob": "ferumbras",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 1,
+   "rect": [
+    448,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_2_2": {
+   "mob": "ferumbras",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 2,
+   "rect": [
+    512,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_3_0": {
+   "mob": "ferumbras",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 0,
+   "rect": [
+    576,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_3_1": {
+   "mob": "ferumbras",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 1,
+   "rect": [
+    640,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "ferumbras_3_2": {
+   "mob": "ferumbras",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 2,
+   "rect": [
+    704,
+    64,
+    64,
+    64
+   ],
+   "looktype": 229,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_0_0": {
+   "mob": "dragon_lord",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 0,
+   "rect": [
+    0,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_0_1": {
+   "mob": "dragon_lord",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 1,
+   "rect": [
+    64,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_0_2": {
+   "mob": "dragon_lord",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 2,
+   "rect": [
+    128,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_1_0": {
+   "mob": "dragon_lord",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 0,
+   "rect": [
+    192,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_1_1": {
+   "mob": "dragon_lord",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 1,
+   "rect": [
+    256,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_1_2": {
+   "mob": "dragon_lord",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 2,
+   "rect": [
+    320,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_2_0": {
+   "mob": "dragon_lord",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 0,
+   "rect": [
+    384,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_2_1": {
+   "mob": "dragon_lord",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 1,
+   "rect": [
+    448,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_2_2": {
+   "mob": "dragon_lord",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 2,
+   "rect": [
+    512,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_3_0": {
+   "mob": "dragon_lord",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 0,
+   "rect": [
+    576,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_3_1": {
+   "mob": "dragon_lord",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 1,
+   "rect": [
+    640,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "dragon_lord_3_2": {
+   "mob": "dragon_lord",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 2,
+   "rect": [
+    704,
+    128,
+    64,
+    64
+   ],
+   "looktype": 39,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_0_0": {
+   "mob": "frost_dragon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 0,
+   "rect": [
+    0,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_0_1": {
+   "mob": "frost_dragon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 1,
+   "rect": [
+    64,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_0_2": {
+   "mob": "frost_dragon",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 2,
+   "rect": [
+    128,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_1_0": {
+   "mob": "frost_dragon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 0,
+   "rect": [
+    192,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_1_1": {
+   "mob": "frost_dragon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 1,
+   "rect": [
+    256,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_1_2": {
+   "mob": "frost_dragon",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 2,
+   "rect": [
+    320,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_2_0": {
+   "mob": "frost_dragon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 0,
+   "rect": [
+    384,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_2_1": {
+   "mob": "frost_dragon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 1,
+   "rect": [
+    448,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_2_2": {
+   "mob": "frost_dragon",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 2,
+   "rect": [
+    512,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_3_0": {
+   "mob": "frost_dragon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 0,
+   "rect": [
+    576,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_3_1": {
+   "mob": "frost_dragon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 1,
+   "rect": [
+    640,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "frost_dragon_3_2": {
+   "mob": "frost_dragon",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 2,
+   "rect": [
+    704,
+    192,
+    64,
+    64
+   ],
+   "looktype": 248,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_0_0": {
+   "mob": "behemoth",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 0,
+   "rect": [
+    0,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_0_1": {
+   "mob": "behemoth",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 1,
+   "rect": [
+    64,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_0_2": {
+   "mob": "behemoth",
+   "dir": 0,
+   "dir_name": "north",
+   "frame": 2,
+   "rect": [
+    128,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_1_0": {
+   "mob": "behemoth",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 0,
+   "rect": [
+    192,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_1_1": {
+   "mob": "behemoth",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 1,
+   "rect": [
+    256,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_1_2": {
+   "mob": "behemoth",
+   "dir": 1,
+   "dir_name": "east",
+   "frame": 2,
+   "rect": [
+    320,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_2_0": {
+   "mob": "behemoth",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 0,
+   "rect": [
+    384,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_2_1": {
+   "mob": "behemoth",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 1,
+   "rect": [
+    448,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_2_2": {
+   "mob": "behemoth",
+   "dir": 2,
+   "dir_name": "south",
+   "frame": 2,
+   "rect": [
+    512,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_3_0": {
+   "mob": "behemoth",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 0,
+   "rect": [
+    576,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_3_1": {
+   "mob": "behemoth",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 1,
+   "rect": [
+    640,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  },
+  "behemoth_3_2": {
+   "mob": "behemoth",
+   "dir": 3,
+   "dir_name": "west",
+   "frame": 2,
+   "rect": [
+    704,
+    256,
+    64,
+    64
+   ],
+   "looktype": 55,
+   "tamanho": [
+    64,
+    64
+   ]
+  }
+ }
+}
