@@ -1,11 +1,12 @@
 import base64, json, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sheet_b64 = base64.b64encode(open('sheet.png','rb').read()).decode() if os.path.exists('sheet.png') else open('sheet.png.b64').read().strip()
-voc_b64 = base64.b64encode(open('vocacao-sheet.png','rb').read()).decode() if os.path.exists('vocacao-sheet.png') else open('vocacao-sheet.png.b64').read().strip()
+sheet_b64 = base64.b64encode(open('sheet.png','rb').read()).decode() if os.path.exists('sheet.png') else open('sheet.png.b64').read().replace(chr(10),'').replace(chr(13),'').strip()
+voc_b64 = base64.b64encode(open('vocacao-sheet.png','rb').read()).decode() if os.path.exists('vocacao-sheet.png') else open('vocacao-sheet.png.b64').read().replace(chr(10),'').replace(chr(13),'').strip()
 voc_meta = open('vocacao-sheet.json').read()
-pampa_b64 = base64.b64encode(open('pampa-sheet.png','rb').read()).decode() if os.path.exists('pampa-sheet.png') else open('pampa-sheet.png.b64').read().strip()
-mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode() if os.path.exists('mob-sheet.png') else open('mob-sheet.png.b64').read().strip()
+mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode() if os.path.exists('mob-sheet.png') else open('mob-sheet.png.b64').read().replace(chr(10),'').replace(chr(13),'').strip()
+pampa_b64 = base64.b64encode(open('pampa-sheet.png','rb').read()).decode() if os.path.exists('pampa-sheet.png') else open('pampa-sheet.png.b64').read().replace(chr(10),'').replace(chr(13),'').strip()
+frost_b64 = base64.b64encode(open('frost-sheet.png','rb').read()).decode() if os.path.exists('frost-sheet.png') else open('frost-sheet.png.b64').read().replace(chr(10),'').replace(chr(13),'').strip()
 map_data = open('map-data.json').read()
 game_js = open('game.js').read()
 pixelfx_js = ''  # efeitos próprios + shader de bloom; bundle Pixel VFX fora (peso/performance)
@@ -300,7 +301,7 @@ html = f"""<!DOCTYPE html>
         <button type="button" id="outfit-sex-m" aria-pressed="true">♂ Masc</button>
         <button type="button" id="outfit-sex-f" aria-pressed="false">♀ Fem</button>
       </div>
-      <label><input type="checkbox" id="outfit-mount" disabled> Mount</label>
+      <label><input type="checkbox" id="outfit-mount"> Mount</label>
     </div>
     <div>
       <div class="outfit-preview-wrap">
@@ -314,9 +315,9 @@ html = f"""<!DOCTYPE html>
         <button id="outfit-next" aria-label="Próximo outfit">▶</button>
       </div>
       <div class="outfit-selector" style="margin-top:5px">
-        <button id="outfit-mount-prev" disabled aria-label="Mount anterior">◀</button>
-        <div class="outfit-name" style="font-size:11px;white-space:normal;line-height:1.15" title="Sem mount no protótipo">None (sem mount)</div>
-        <button id="outfit-mount-next" disabled aria-label="Próxima mount">▶</button>
+        <button id="outfit-mount-prev" aria-label="Mount anterior">◀</button>
+        <div class="outfit-name" id="outfit-mount-name" style="font-size:11px;white-space:normal;line-height:1.15">Sem montaria</div>
+        <button id="outfit-mount-next" aria-label="Próxima mount">▶</button>
       </div>
     </div>
   </div>
@@ -349,6 +350,7 @@ window.VOC_SHEET_DATA_URI = "data:image/png;base64,{voc_b64}";
 window.VOC_SPRITES = {voc_meta};
 window.MOB_SHEET_DATA_URI = "data:image/png;base64,{mob_b64}";
 window.PAMPA_SHEET_DATA_URI = "data:image/png;base64,{pampa_b64}";
+window.FROST_SHEET_DATA_URI = "data:image/png;base64,{frost_b64}";
 </script>
 <script>
 {pixelfx_js}
