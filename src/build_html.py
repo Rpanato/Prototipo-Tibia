@@ -1,10 +1,10 @@
 import base64, json, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-sheet_b64 = base64.b64encode(open('sheet.png','rb').read()).decode()
-voc_b64 = base64.b64encode(open('vocacao-sheet.png','rb').read()).decode()
+sheet_b64 = base64.b64encode(open('sheet.png','rb').read()).decode() if os.path.exists('sheet.png') else open('sheet.png.b64').read().strip()
+voc_b64 = base64.b64encode(open('vocacao-sheet.png','rb').read()).decode() if os.path.exists('vocacao-sheet.png') else open('vocacao-sheet.png.b64').read().strip()
 voc_meta = open('vocacao-sheet.json').read()
-mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode()
+mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode() if os.path.exists('mob-sheet.png') else open('mob-sheet.png.b64').read().strip()
 map_data = open('map-data.json').read()
 game_js = open('game.js').read()
 pixelfx_js = ''  # efeitos próprios + shader de bloom; bundle Pixel VFX fora (peso/performance)
