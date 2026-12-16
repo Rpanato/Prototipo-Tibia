@@ -17,3 +17,5 @@ Complementos do mapa, nesta mesma pasta:
 - `items.otb.b64` — `items.otb` em base64; remontar com `base64 -d items.otb.b64 > items.otb`
 
 O protótipo não lê estes arquivos direto; ele usa os dados extraídos em `src/map-data.json` e `src/areas.json`. Use o mapa original e os complementos só para extrair dados novos.
+
+Spawn: `cat styller-spawn.xml.gz.part-*.b64 | base64 -d | gzip -d > styller-spawn.xml`
