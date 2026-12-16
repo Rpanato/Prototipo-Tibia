@@ -9813,6 +9813,24 @@ function activeMount(p){ try{ const st=activeOutfit(p);
   return (st&&MOUNT_IDS.includes(st.mount)&&st.mount!=='none')?st.mount:null;
   }catch(e){ return null; } }
 function updateMountSpeed(){ player.speed=activeMount(path)?5.6:4.6; return player.speed; }
+// Parede nunca é invadida pelo desenho da montaria: retângulos dos sqm
+// não-walkable vizinhos que o sprite grande alcançaria. O clip corta asa/
+// cauda exatamente na borda do sqm de parede (norte, sul, leste, oeste e
+// diagonais), mantendo o tamanho >1 sqm sobre chão livre. Depth sort das
+// criaturas (py) continua valendo entre jogadores/mobs; HP/nome são
+// desenhados depois, legíveis.
+function mountWallRects(c,sx,sy){
+  const rects=[];
+  if(!c||typeof c.px!=='number'||typeof c.py!=='number') return rects;
+  for(let ty=Math.floor(c.py)-2;ty<=Math.floor(c.py)+1;ty++)
+    for(let tx=Math.floor(c.px)-1;tx<=Math.floor(c.px)+1;tx++){
+      if(!blocked(tx,ty)) continue;
+      const rx=sx+(tx-c.px)*TILE, ry=sy+(ty-c.py)*TILE;
+      // só corta se o retângulo cruza a caixa do sprite (86x86 em sx-27..sx+59, sy-54..sy+32)
+      if(rx<sx+59&&rx+TILE>sx-27&&ry<sy+36&&ry+TILE>sy-54)
+        rects.push({x:rx,y:ry,w:TILE,h:TILE,tx,ty});
+    }
+  return rects; }
 function drawMount(c,sx,sy,castK,p){
   const mount=activeMount(p); if(!mount) return false;
   const row=mountDef(mount).row, col=PAMPA_COL[c.dir]||0;
@@ -9829,6 +9847,12 @@ function drawMount(c,sx,sy,castK,p){
   const lunge=act*4;
   const fx=[0,1,0,-1][c.dir]||0, fy=[-1,0,1,0][c.dir]||0;
   ctx.save();
+  if(ctx===mainCtx){ // mundo: clip anti-parede (preview do outfit não corta)
+    const walls=mountWallRects(c,sx,sy);
+    if(walls.length){ ctx.beginPath();
+      ctx.rect(-2000,-2000,5000,5000);
+      for(const r of walls) ctx.rect(r.x,r.y,r.w,r.h);
+      ctx.clip('evenodd'); } }
   ctx.translate(sx+16+fx*lunge,sy+32-bob+fy*lunge*0.5);
   ctx.scale(1+flap*0.4,breathe);
   if(frostReady&&frostSheet){
@@ -10787,7 +10811,7 @@ window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,s
   ICE_STATS,drawIceShard,drawIceEruption,drawIceRing,drawIceFan,drawIceChainLink,
   drawIceMist,drawIceSparks,iceGrow,iceCountScale,iceFrameBudget,drawIcePlates,drawKnightWeapon,
   drawHolyCross,drawHollowCore,drawWhiteLion,drawFurTufts,drawArmorPlate,drawCrystalOrnament,AUTO,updateAutoAttack,attackSwing,performKnightAutoAttack,performMageAutoAttack,OUTFITS,OUTFIT_PALETTE,ELEMENT_OUTFITS,ELEMENT_IDS,outfitState,outfitDef,outfitElementOf,outfitIdForElement,openOutfit,closeOutfit,outfitCycle,outfitSelectElement,syncOutfitUI,drawOutfitPreview,drawMage,longPressStart,longPressMove,longPressCancel,get outfitUI(){return outfitUI},get worldPaused(){return worldPaused},get longPress(){return longPress},LONG_PRESS_MS,drawSteelArc,drawFlameRibbon,drawIgniteSeal,drawLeafSeal,drawVine,drawStonePlate,drawPhoenix,drawWorldTree,
-  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,OUTFITS,drawPampa,isPampaOutfit,MOUNTS,MOUNT_IDS,mountDef,activeMount,drawMount,mountCycle,updateMountSpeed,outfitState,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie,EXT2,EPIC_SPELLS,setOtherSpells,
+  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,OUTFITS,drawPampa,isPampaOutfit,MOUNTS,MOUNT_IDS,mountDef,activeMount,drawMount,mountWallRects,mountCycle,updateMountSpeed,outfitState,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie,EXT2,EPIC_SPELLS,setOtherSpells,
   renderRemoteCast,pkSpellHit,playerProxy,pkPlayers,mobSnapshotMsg,mobFullMsg,
   applyMobSnapshot,applyMobFull,electedHostId,isMobHost,epicSfx,epicChargeFx,
   epicImpactFx,mobUid,ensureMobNet,hitTiles,knightHitTiles,updateRotworm,

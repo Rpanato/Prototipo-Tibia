@@ -133,5 +133,34 @@ ok(s3&&s3.outfit.mount==='none','mount desconhecida -> none');
 G.outfitState('knight').mount='frost';
 const ls=G.onlineLocalState();
 ok(ls.outfit.mount==='frost','onlineLocalState envia mount');
+// clip anti-parede: montaria encostada em parede N/S/L/O gera retângulo
+// de corte exatamente no sqm da parede; chão livre não corta nada
+{
+  const dirs={norte:[0,-1],sul:[0,1],leste:[1,0],oeste:[-1,0]};
+  for(const [nome,[dx,dy]] of Object.entries(dirs)){
+    let spot=null;
+    for(let y=2;y<80&&!spot;y++)for(let x=2;x<80;x++)
+      if(!G.blocked(x,y)&&G.blocked(x+dx,y+dy)){ spot={x,y}; break; }
+    ok(!!spot,'achou parede '+nome+' pra teste');
+    if(spot){ const rects=G.mountWallRects({px:spot.x,py:spot.y},100,100);
+      ok(rects.some(r=>r.tx===spot.x+dx&&r.ty===spot.y+dy&&
+        r.x===100+dx*32&&r.y===100+dy*32&&r.w===32&&r.h===32),
+        'clip corta parede '+nome+' na borda do sqm'); }
+  }
+  let open=null;
+  for(let y=3;y<80&&!open;y++)for(let x=3;x<80;x++){
+    let free=true;
+    for(let dy=-2;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+      if(G.blocked(x+dx,y+dy)) free=false;
+    if(free) open={x,y}; }
+  ok(!!open&&G.mountWallRects({px:open.x,py:open.y},100,100).length===0,
+    'chao livre: nenhum corte, montaria inteira');
+  // desenha montado encostado em parede sem erro (clip evenodd no stub)
+  G.outfitState('knight').mount='frost';
+  let clipOk=true;
+  try{ G.drawMount({...G.player,px:2,py:2,dir:2,moving:false,walkPhase:0,animT:1},100,100,0,'knight'); }
+  catch(e){ clipOk=false; console.log(e); }
+  ok(clipOk,'drawMount com clip anti-parede sem erro');
+}
 console.log(`\n${pass} pass, ${fail} fail`);
 process.exit(fail?1:0);
