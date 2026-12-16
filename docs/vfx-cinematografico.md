@@ -1,18 +1,17 @@
-# VFX cinematográfico — revisão 2
+# VFX procedural em tempo real
 
-Escopo: as 42 spells existentes, sem novas vocações, itens ou fórmulas de dano.
-O atlas original ilustrado de 48 recortes WebP transparentes foi criado para esta
-revisão. O movimento é animado em tempo real em camadas: antecipação, impacto,
-partículas, expansão e dissipação. Não são 48 sequências frame a frame.
-O módulo `src/cinematic-vfx.js` associa um perfil a cada ID real de spell e
-acompanha os eventos de combate existentes. As magias continuam na grade de
-32px, com efeitos de área em proporção aos SQMs e propagação de dano do jogo.
-Hollow usa refração do cenário, flare horizontal e áudio sintetizado original;
-não contém áudio ou assets de anime. Existe fallback para os efeitos anteriores
-se o atlas não estiver disponível. Bloom permanece isolado das criaturas/HUD.
+As 42 spells usam geometria, linhas emissivas e partículas calculadas durante
+a animação. `src/cinematic-vfx.js` mantém os tempos, origens e áreas recebidas
+do combate. `src/procedural-vfx.js` desenha os efeitos e aplica refração
+ao terreno de MAS Hollow com WebGL2 ou Canvas2D quando o WebGL2 está indisponível.
 
-No menu, **Galeria de magias** permite visualizar qualquer perfil sem dano,
-cooldown ou tráfego online, com repetição automática.
+MAS Tera cresce a partir dos SQMs alcançados pela magia. Os galhos escolhem
+vizinhos mais próximos da origem e respeitam as quinas fechadas. As raízes
+são compostas antes dos objetos altos do mapa. As criaturas e o HUD são
+desenhados após a refração, então a lente afeta os pixels do terreno.
+
+A galeria reproduz qualquer magia no mapa atual, com repetição automática.
+Ela usa a iluminação dinâmica e dispensa dano, cooldown e tráfego online.
 
 ## Floresta Styller
 Recorte da superfície do `mapa-original/Styller.otbm` remontado das partes

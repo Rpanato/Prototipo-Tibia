@@ -9,8 +9,7 @@ mob_b64 = base64.b64encode(open('mob-sheet.png','rb').read()).decode() if os.pat
 map_data = open('map-data.json').read()
 game_js = open('game.js').read()
 cinematic_js = open('cinematic-vfx.js').read()
-cinematic_atlas = open('cinematic-atlas.webp.b64').read().strip()
-cinematic_rects = open('cinematic-atlas.json').read()
+procedural_js = open('procedural-vfx.js').read()
 forest_js = open('forest.js').read()
 pixelfx_js = ''  # efeitos próprios + shader de bloom; bundle Pixel VFX fora (peso/performance)
 
@@ -361,8 +360,6 @@ html = f"""<!DOCTYPE html>
 </div></div>
 <script>
 window.MAP_DATA = {map_data};
-window.SPELL_CINEMATIC_ATLAS = "data:image/webp;base64,{cinematic_atlas}";
-window.SPELL_CINEMATIC_RECTS = {cinematic_rects};
 window.AREA_MAPS = {build_areas()};
 window.SHEET_DATA_URI = "data:image/png;base64,{sheet_b64}";
 window.VOC_SHEET_DATA_URI = "data:image/png;base64,{voc_b64}";
@@ -374,6 +371,7 @@ window.MOB_SHEET_DATA_URI = "data:image/png;base64,{mob_b64}";
 </script>
 <script>
 {forest_js}
+{procedural_js}
 {cinematic_js}
 </script>
 <script>
