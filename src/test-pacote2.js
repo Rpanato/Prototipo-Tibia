@@ -122,8 +122,7 @@ function loadClient(relay, room, prefsObj, area='', cinema=false) {
   sandbox.window.VOC_SPRITES = {};
   vm.createContext(sandbox);
   if(cinema){
-    sandbox.SPELL_CINEMATIC_RECTS=JSON.parse(fs.readFileSync(path.join(dir,'cinematic-atlas.json'),'utf8'));
-    sandbox.SPELL_CINEMATIC_ATLAS='data:image/webp;base64,test';
+    vm.runInContext(fs.readFileSync(path.join(dir,'procedural-vfx.js'),'utf8'),sandbox);
     vm.runInContext(fs.readFileSync(path.join(dir,'forest.js'),'utf8'),sandbox);
     vm.runInContext(fs.readFileSync(path.join(dir,'cinematic-vfx.js'),'utf8'),sandbox);
   }
@@ -460,7 +459,7 @@ const mobByUid = (c, uid) => c.G.rotworms.find(r => c.G.mobUid(r) === uid);
     ok(g.shakeStats.triggers===2,id+' respeita Shake OFF');
   }
 
-  // New atlas path, not fallback: all real casts and preview timelines.
+  // Procedural path: all real casts and preview timelines.
   const V=loadClient(new Relay(),'cinema',{},'forest_z7',true), vg=V.G;
   ok(vg.DAYLIGHT && vg.TORCHES.length===0 && !vg.blocked(21,14) &&
      vg.CIN.ready() && Object.keys(vg.CIN.profiles).length===42 &&
@@ -477,6 +476,13 @@ const mobByUid = (c, uid) => c.G.rotworms.find(r => c.G.mobUid(r) === uid);
     ok(vg.previewCinematic(id),'galeria '+id);
     for(let i=0;i<92;i++){vg.advanceTime(.05);vg.updateVisuals(.05);if(i%15===0)vg.render();}
   }
+  vg.previewCinematic('masTera');
+  const rootCast=vg.CIN.events[vg.CIN.events.length-1];
+  for(let i=0;i<14;i++){vg.advanceTime(.05);vg.updateVisuals(.05);}
+  ok(rootCast.roots.length>0 && rootCast.roots.every(([sx,sy,x,y])=>
+    !vg.blocked(sx,sy)&&!vg.blocked(x,y)&&
+    (!(x!==sx&&y!==sy)||(!vg.blocked(x,sy)&&!vg.blocked(sx,y)))),
+    'raízes de MAS Tera seguem SQMs livres sem cortar quinas');
   vg.setPath('conj'); vg.setExhaustion(false);
   const n=vg.CIN.stats.casts.masHollow||0;
   vg.castSpell('masHollow');

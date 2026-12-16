@@ -4746,7 +4746,7 @@ function castMas(id,cfg,opening){
       fillTiles(tiles,'fire',{ripple:0.07,dur:1.55,edgeFrom:3.5,prio:2});
       spawnManifest('phoenixMas',player.px,player.py,{dur:1.85,scale:1.2});
     } else if(cfg.kind==='hollow'){ // falha consumindo a área: bordas dobram, luz apaga
-      spawnRift(player.px,player.py-0.3,{scale:1.85,elong:1.3,dur:1.7,mode:'field'});
+      if(!cinematicReplacing())spawnRift(player.px,player.py-0.3,{scale:1.85,elong:1.3,dur:1.7,mode:'field'});
       spawnManifest('fieldFailure',player.px,player.py,{dur:1.75});
       suckParticles(player.px,player.py-0.3,22,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',5.2);
       spawnFlow(tiles,'hollow',{mode:'vortex',ox:player.px,oy:player.py,dur:1.4,opening});
@@ -6416,6 +6416,14 @@ function render(){
   ctx.fillStyle='#000';ctx.fillRect(0,0,VIEW_PX_W,VIEW_PX_H);
   const x0=Math.floor(camX)-1,x1=Math.ceil(camX)+VIEW_W,y0=Math.floor(camY)-1,y1=Math.ceil(camY)+VIEW_H;
   for(let pass=0;pass<2;pass++){
+    if(pass===1&&CIN){
+      CIN.refract(ctx,camX,camY,gameTime,RENDER_SCALE,quality);
+      drawMagic(fxGround,()=>CIN.draw(ctx,camX,camY,cinematicState(),'ground'));
+      ctx.drawImage(fxGround.canvas,0,0,VIEW_PX_W,VIEW_PX_H);
+      // Ground VFX already composited before objects. Keep only the later
+      // legacy ground pass here; the cinematic ground is not drawn twice.
+      fxGround.ctx.clearRect(0,0,VIEW_PX_W,VIEW_PX_H);
+    }
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       if(x<0||y<0||x>=MAP.w||y>=MAP.h)continue;
       if(DAYLIGHT&&window.ForestSurface){window.ForestSurface.drawTile(ctx,MAP.terrain[y][x],x,y,(x-camX)*TILE,(y-camY)*TILE,pass);continue;}
@@ -6431,7 +6439,6 @@ function render(){
   lastDrawOrder.push('effects');
   ICE_STATS.frameShards=0; // contagem honesta de shards do frame (chão+topo)
   drawMagic(fxGround,()=>{ // magia de chão: camada fx (bloom), composta sob as criaturas
-    if(CIN)CIN.draw(ctx,camX,camY,cinematicState(),'ground');
     drawResidues(camX,camY);
     drawTileFx(camX,camY);
     drawSigils(camX,camY);
@@ -10810,12 +10817,21 @@ function previewCinematic(id){
   const tiles=propagateTiles(shape,x,y,6);
   const t=locked||aliveMobs().find(m=>Math.hypot(m.x-x,m.y-y)<5);
   if(t){e.target=t;e.tx=t.px;e.ty=t.py;}else{e.tx=x+dx*3;e.ty=y+dy*3;}
-  if(e.mode==='chains')e.targetPoints=aliveMobs().filter(m=>tiles.some(([a,b])=>a===m.x&&b===m.y));
+  if(e.mode==='chains'){
+    e.targetPoints=aliveMobs().filter(m=>tiles.some(([u,v])=>u===m.x&&v===m.y));
+    if(!e.targetPoints.length){
+      e.targetPoints=tiles.filter(([, ,distance])=>distance===1).slice(0,3)
+        .map(([u,v])=>({x:u,y:v}));
+    }
+  }
   if(e.mode==='wall')e.explodeAt=gameTime+3;
   if(e.buffEnd)e.buffEnd=gameTime+2.0;
   const impact=()=>{CIN.impact(e,gameTime,{tiles,x:e.tx,y:e.ty});
     if(mas)addShake(3.8,.30);
     if(e.kind==='hollow')epicSfx('hollow','impact');
+    const rgb=ELEMENT_LIGHT[e.kind]||[210,223,255];
+    addDynLight(mas?x:e.tx,mas?y:e.ty,rgb,mas?5.5:2.8,mas?1.08:.7,mas?1.28:.72,2);
+    if(mas&&['hollow','earth'].includes(e.kind))fieldLights(tiles,e.kind,.73,1.1);
   };
   if(e.kind==='hollow')epicSfx('hollow','charge');
   schedulePending(e.mode==='wall'?3:mas?.45:hur?.18:.25,impact);
