@@ -357,7 +357,7 @@ window.MOB_SHEET_DATA_URI = "data:image/png;base64,{mob_b64}";
 </body>
 </html>
 """
-out = '/home/hatch/workspace/your_files/tibia-prototipo/tibia-prototipo.html'
+out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'index.html')
 os.makedirs(os.path.dirname(out), exist_ok=True)
 open(out, 'w').write(html)
 print(out, len(html), 'bytes', 'pixelfx bundle:', len(pixelfx_js))
