@@ -175,6 +175,11 @@
   .outfit-selector button{height:34px;min-height:34px;background:#2c2c30;border-color:#777;color:#fff}
   .outfit-name{text-align:center;font-weight:800;font-size:13px;background:#2c2c30;border:1px solid #555;
     border-radius:4px;padding:7px 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .outfit-elements{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .outfit-elements .menu-label{flex:none}
+  .outfit-element{height:28px;min-height:28px;padding:2px 9px;font-size:11px;
+    background:#2c2c30;border-color:#666;color:#ddd;border-radius:999px}
+  .outfit-element.active{background:#55565c;color:#fff;outline:1px solid #fff;outline-offset:-1px}
   .outfit-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
   .outfit-tabs button{height:30px;min-height:30px;font-size:11px;background:#2c2c30;border-color:#666;color:#ddd}
   .outfit-tabs button.active{background:#55565c;color:#fff;outline:1px solid #fff;outline-offset:-1px}
@@ -303,6 +308,7 @@
       </div>
     </div>
   </div>
+  <div class="outfit-elements" id="outfit-elements" role="group" aria-label="Skin por elemento"><span class="menu-label">Elemento:</span></div>
   <div class="outfit-tabs">
     <button id="outfit-tab-head">Head</button>
     <button id="outfit-tab-primary">Primary</button>
@@ -314,7 +320,7 @@
     <button id="outfit-ok">Ok</button>
     <button id="outfit-cancel">Cancel</button>
   </div>
-  <div class="outfit-note">Segure o clique/toque no personagem para abrir esta tela.</div>
+  <div class="outfit-note">Segure o clique/toque no personagem para abrir esta tela. Chip de elemento aplica a paleta da skin; cores continuam livres nas abas.</div>
 </div>
 <div id="chat-bar" role="dialog" aria-label="Chat">
   <input id="chat-input" maxlength="120" placeholder="Falar… (Enter envia, Esc cancela)" aria-label="Mensagem de chat">
@@ -406,7 +412,7 @@ const PATHS = {
 let path = 'arc';
 // ---- preferências salvas (localStorage; fallback em memória se indisponível) ----
 const PREF_KEY='tibia-prototipo-prefs-v1';
-const PREF_DEFAULTS={exhaustion:true,shake:true,quality:'alto',path:'arc',light:true};
+const PREF_DEFAULTS={exhaustion:true,shake:true,quality:'alto',path:'arc',light:true,otherSpells:true};
 let prefsMemory=null; // fallback quando localStorage lança (iframe/file:// restrito)
 function loadPrefs(){
   try{
@@ -677,12 +683,11 @@ function drawFlameRibbon(x,y,len,wid,angle,alpha,seed,twist=1){
   if(len<3||alpha<=0.01) return;
   const rng=mulberry(seed>>>0), dx=Math.cos(angle), dy=Math.sin(angle), px=-dy, py=dx;
   const ph=rng()*9, bend=(rng()-0.5)*0.5;
-  const layers=[[1,'rgba(122,26,2,'],[0.72,'rgba(214,74,10,'],[0.48,'rgba(255,140,26,'],
-    [0.28,'rgba(255,205,80,'],[0.13,'rgba(255,250,224,']];
+  const layers=[[1,'rgba(150,40,4,'],[0.58,'rgba(255,140,26,'],[0.26,'rgba(255,244,205,']]; // 3 camadas largas (perf)
   ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineJoin='round';
   for(const [lf,col] of layers){
     ctx.fillStyle=col+(alpha*(lf===1?0.88:0.95))+')'; ctx.beginPath();
-    const N=9;
+    const N=7;
     for(let i=0;i<=N;i++){ const u=i/N;
       const w=wid*lf*Math.sin(Math.min(1,u*1.15)*Math.PI)*(1-u*0.55)+0.4;
       const sway=Math.sin(u*5.2*twist+ph+gameTime*9)*wid*0.55*u+bend*len*u*u*0.35;
@@ -698,9 +703,8 @@ function drawFlameRibbon(x,y,len,wid,angle,alpha,seed,twist=1){
   ctx.restore();
 }
 function drawFlameTongueUp(x,baseY,h,wid,lean,alpha,seed){
-  drawFlameRibbon(x,baseY,h,wid,-Math.PI/2+lean,alpha,seed,1.25);
-  drawFlameRibbon(x-wid*0.8,baseY,h*0.62,wid*0.62,-Math.PI/2+lean-0.34,alpha*0.9,seed^0x51,1.5);
-  drawFlameRibbon(x+wid*0.8,baseY,h*0.52,wid*0.55,-Math.PI/2+lean+0.4,alpha*0.85,seed^0x97,1.5);
+  drawFlameRibbon(x,baseY,h,wid*1.18,-Math.PI/2+lean,alpha,seed,1.25);
+  drawFlameRibbon(x-wid*0.75,baseY,h*0.6,wid*0.66,-Math.PI/2+lean-0.36,alpha*0.9,seed^0x51,1.5);
 }
 function drawIgniteSeal(cx,cy,r,alpha,seed,t,form=1){
   ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
@@ -748,9 +752,9 @@ function drawLeafSeal(cx,cy,r,alpha,seed,t,form=1){
 function drawVine(x,y,len,angle,alpha,seed,leaves=5,width=3){
   const dx=Math.cos(angle),dy=Math.sin(angle),px=-dy,py=dx,rng=mulberry(seed>>>0),ph=rng()*9;
   ctx.save(); ctx.lineCap='round';
-  for(const [lw,col] of [[width+1.6,'rgba(38,92,26,'],[width,'rgba(86,190,52,'],[1.3,'rgba(205,255,160,']]){
+  for(const [lw,col] of [[width+1.8,'rgba(44,110,30,'],[1.5,'rgba(205,255,160,']]){
     ctx.strokeStyle=col+(alpha*0.96)+')'; ctx.lineWidth=lw; ctx.beginPath();
-    for(let i=0;i<=12;i++){ const u=i/12;
+    for(let i=0;i<=8;i++){ const u=i/8;
       const sway=Math.sin(u*6.4+ph+gameTime*5)*len*0.10*u;
       const cx=x+dx*len*u+px*sway, cy=y+dy*len*u+py*sway;
       i?ctx.lineTo(cx,cy):ctx.moveTo(cx,cy); }
@@ -784,16 +788,16 @@ function drawPhoenix(cx,cy,scale,alpha,seed,t,form){
   const S=scale*form; if(S<=0.02) return;
   ctx.save(); ctx.globalCompositeOperation='lighter'; ctx.lineCap='round';
   for(const sgn of [-1,1]){
-    for(let row=0;row<3;row++) for(let fth=0;fth<5;fth++){
-      const a=-Math.PI/2+sgn*(0.25+fth*0.30+row*0.14)+Math.sin(t*3+fth)*0.05;
-      const len=(88-fth*9-row*16)*S;
-      const ox=cx+sgn*(8+row*7)*S, oy=cy-(6+row*10)*S;
-      drawFlameRibbon(ox,oy,len,(9-row*2)*S,a,alpha*(0.98-row*0.16),
+    for(let row=0;row<2;row++) for(let fth=0;fth<4;fth++){
+      const a=-Math.PI/2+sgn*(0.28+fth*0.38+row*0.18)+Math.sin(t*3+fth)*0.05;
+      const len=(94-fth*11-row*18)*S;
+      const ox=cx+sgn*(8+row*8)*S, oy=cy-(6+row*11)*S;
+      drawFlameRibbon(ox,oy,len,(11-row*2.5)*S,a,alpha*(0.98-row*0.16),
         (seed^Math.imul(row*17+fth*31+(sgn>0?7:3),2654435761))>>>0,1.15);
     }
     // cauda: fitas longas descendo e curvando
-    for(let i=0;i<3;i++)
-      drawFlameRibbon(cx+sgn*5*S,cy+16*S,(58-i*10)*S,6*S,Math.PI/2+sgn*(0.35+i*0.28),
+    for(let i=0;i<2;i++)
+      drawFlameRibbon(cx+sgn*5*S,cy+16*S,(62-i*12)*S,7*S,Math.PI/2+sgn*(0.38+i*0.34),
         alpha*0.9,(seed^Math.imul(i+61,40503))>>>0,1.7);
   }
   drawFlameRibbon(cx,cy+22*S,74*S,13*S,-Math.PI/2,alpha,seed^0xF31,1.1); // corpo
@@ -817,10 +821,10 @@ function drawWorldTree(cx,baseY,scale,alpha,seed,t,form){
   }
   // copa: massa de folhas luminosas em camadas, nunca círculo chapado
   const rng=mulberry(seed>>>0);
-  for(let i=0;i<46;i++){
+  for(let i=0;i<24;i++){
     const a=rng()*Math.PI*2, rr=Math.sqrt(rng());
     const lx=cx+Math.cos(a)*86*S*rr, ly=baseY-104*S+Math.sin(a)*30*S*rr;
-    drawLeaf(lx,ly,(13+rng()*13)*S,a+Math.sin(t*2+i)*0.3,alpha*(0.75+rng()*0.25),
+    drawLeaf(lx,ly,(18+rng()*15)*S,a+Math.sin(t*2+i)*0.3,alpha*(0.8+rng()*0.2),
       (seed^Math.imul(i+3,2654435761))>>>0,0.9+rng()*0.35);
   }
   ctx.globalCompositeOperation='lighter';
@@ -992,7 +996,7 @@ function updateFlows(dt){
     if(f.t<0) continue;
     const el=ELEMENTS[f.kind]||ELEMENTS.energy;
     const fp=FLUID[f.kind]||FLUID.energy;
-    const rate=(quality==='alto'?76:quality==='medio'?54:36)*(f.origin==='other'?0.4:1)*fp.emit*(f.opening?1:0.55); // corrente é suporte
+    const rate=(quality==='alto'?38:quality==='medio'?28:18)*(f.origin==='other'?0.4:1)*fp.emit*(f.opening?1:0.55); // corrente é suporte
     f.emitAcc+=rate*dt*Math.sin(Math.min(1,f.t/f.dur)*Math.PI);
     let n=Math.floor(f.emitAcc); f.emitAcc-=n;
     const rng=mulberry((f.seed^Math.floor(f.t*60)*2654435761)>>>0);
@@ -1013,7 +1017,7 @@ function updateFlows(dt){
         seed:(f.seed+rng()*1e6)>>>0});
     }
     // sangue: gotas pesadas escorrem/respingam do campo (não flutua como água)
-    if(f.kind==='mort'&&Math.random()<0.85){
+    if(f.kind==='mort'&&Math.random()<0.4){
       const tile=f.tiles[(Math.random()*f.tiles.length)|0];
       spawnParticle({mode:'free',x:tile[0]+(Math.random()-0.5)*0.8,y:tile[1]-0.25,
         vx:(Math.random()-0.5)*1.5,vy:-0.4-Math.random()*0.5,grav:3.4,drag:0.35,
@@ -1021,7 +1025,7 @@ function updateFlows(dt){
         size:1.7+Math.random()*1.8,prio:1});
     }
     // bolhas do líquido verde / brasas sobem do campo já atingido
-    if(f.kind==='earth'&&Math.random()<0.8){
+    if(f.kind==='earth'&&Math.random()<0.4){
       const tile=f.tiles[(Math.random()*f.tiles.length)|0];
       spawnParticle({mode:'rise',x:tile[0]+(Math.random()-0.5)*0.7,
         y:tile[1]+(Math.random()-0.5)*0.5,vx:(Math.random()-0.5)*0.3,vy:-0.9-Math.random()*0.7,
@@ -1042,11 +1046,11 @@ function drawFlows(camX,camY){
     // VIS=arcos, FRIGO=matéria sólida, SAN=geometria, HOLLOW=sucção: sem massa fluida.
     if(!['fire','earth','mort'].includes(f.kind)) continue;
     const rng=mulberry(f.seed);
-    const lines=f.mode==='wave'?5:7;
+    const lines=f.mode==='wave'?4:5;
     // base metaball/limiar do fluido (meia resolução visual: blobs grandes fundidos)
     if(f.kind==='earth'||f.kind==='mort'){
       ctx.save(); ctx.globalCompositeOperation=f.kind==='hollow'?'source-over':'lighter';
-      const blobs=quality==='alto'?9:quality==='medio'?7:5; // líquido suporte, planta/sangue protagonizam
+      const blobs=quality==='alto'?6:quality==='medio'?5:4; // líquido suporte, planta/sangue protagonizam
       for(let bi=0;bi<blobs;bi++){
         const tile=f.tiles[(rng()*f.tiles.length)|0]; if(!tile)continue;
         const bx=(tile[0]+(rng()-0.5)*0.75-camX)*TILE+16;
@@ -1063,7 +1067,7 @@ function drawFlows(camX,camY){
     ctx.save(); ctx.globalCompositeOperation='lighter';
     for(let li=0;li<lines;li++){
       const phase=rng()*10, lat=(rng()-0.5)*2;
-      const steps=f.mode==='wave'?16:12;
+      const steps=f.mode==='wave'?12:9;
       for(let si=0;si<steps;si++){
         const u=si/(steps-1);
         let x,y;
@@ -1121,14 +1125,13 @@ function drawFlows(camX,camY){
 
 function drawProceduralFlame(cx,baseY,w,h,seed,alpha){
   const rng=mulberry(seed);
-  const layers=[['rgba(120,28,2,',1],['rgba(194,67,13,',0.8],['rgba(240,100,20,',0.62],
-    ['rgba(255,154,42,',0.44],['rgba(255,215,107,',0.27],['rgba(255,248,221,',0.15]];
+  const layers=[['rgba(150,40,4,',1],['rgba(255,140,26,',0.55],['rgba(255,244,205,',0.24]];
   ctx.save(); ctx.globalCompositeOperation='lighter';
   for(const [col,lf] of layers){
     const ww=w*lf, hh=h*(0.45+0.55*lf), lean=(rng()-0.5)*0.55;
     ctx.fillStyle=col+(alpha*0.82)+')'; ctx.beginPath();
     ctx.moveTo(cx-ww,baseY);
-    const steps=8;
+    const steps=6;
     for(let i=1;i<=steps;i++){const t=i/steps;
       const n=fbm(seed%97+i*0.8,lf*7,seed)-0.5;
       ctx.lineTo(cx-ww*(1-t)+lean*hh*t+n*ww*0.75*(1-t)-(i%2?ww*0.18:0),baseY-hh*t);}
@@ -1141,7 +1144,7 @@ function drawProceduralFlame(cx,baseY,w,h,seed,alpha){
 }
 // plantas carnívoras do gran mas tera: nascem do campo alcançável e mordem
 function spawnCarnivorousPlants(tiles,opening=true){
-  const cap=quality==='alto'?7:quality==='medio'?5:4; // jardim: mandíbula é UMA espécie, não o campo todo
+  const cap=quality==='alto'?5:quality==='medio'?4:3; // jardim: mandíbula é UMA espécie, não o campo todo
   const sorted=tiles.slice().sort((a,b)=>(a[2]??0)-(b[2]??0));
   const step=Math.max(1,Math.floor(sorted.length/Math.max(1,cap)));
   let made=0;
@@ -1225,14 +1228,14 @@ function drawHollowDistortion(camX,camY){
 // ===== OBJETOS-ASSINATURA POR ELEMENTO (silhueta antes de cor/bloom) =====
 function spawnLink(pts,opts={}){ // VIS: caminho de nós ligados por arcos
   if(!pts||pts.length<2) return null;
-  if(links.length>=24) links.shift();
+  if(links.length>=16) links.shift();
   const l={pts:pts.map(p=>[p[0],p[1]]),t:-(opts.delay??0),dur:opts.dur??0.9,
     seed:(opts.seed??currentCastSeed)>>>0,origin:effectOrigin};
   links.push(l); identityStats.links++; return l;
 }
 function chainLinks(tiles,ox,oy,opts={}){ // circuito na ordem da propagação SQM
   const sorted=tiles.slice().sort((a,b)=>(a[2]??0)-(b[2]??0));
-  const step=Math.max(1,Math.floor(sorted.length/14));
+  const step=Math.max(1,Math.floor(sorted.length/9));
   const pts=[[ox,oy]];
   for(let i=0;i<sorted.length;i+=step) pts.push([sorted[i][0],sorted[i][1]]);
   // mobs no campo viram nós do circuito (conexão mob->mob)
@@ -1253,7 +1256,7 @@ function drawLinks(camX,camY){
       const x0=(ax-camX)*TILE+16,y0=(ay-camY)*TILE+14;
       const x1=(bx-camX)*TILE+16,y1=(by-camY)*TILE+14;
       // arco quebrado animado entre nós (não raio do céu, não barra)
-      for(const [w,col,a] of [[3.4,'rgba(150,70,240,',0.35],[1.7,'rgba(190,230,255,',0.95],[0.8,'rgba(255,255,255,',1]]){
+      for(const [w,col,a] of [[3.6,'rgba(150,70,240,',0.4],[1.5,'rgba(230,248,255,',1]]){
         ctx.strokeStyle=col+(alpha*a)+')'; ctx.lineWidth=w; ctx.beginPath();
         const segs=5;
         for(let si=0;si<=segs;si++){ const f=si/segs;
@@ -1280,7 +1283,7 @@ function drawLinks(camX,camY){
   ctx.globalAlpha=1;
 }
 function spawnHex(x,y,opts={}){ // SAN: geometria limpa convergindo
-  if(hexes.length>=16) hexes.shift();
+  if(hexes.length>=10) hexes.shift();
   const h={x,y,t:-(opts.delay??0),dur:opts.dur??0.9,r:opts.r??1.1,
     contract:opts.contract!==false,seed:(opts.seed??currentCastSeed)>>>0,origin:effectOrigin};
   hexes.push(h); identityStats.hexes++; return h;
@@ -1304,18 +1307,19 @@ function drawHexes(camX,camY){ // SAN: cruz-herói se formando + ecos (board Hol
   ctx.globalAlpha=1;
 }
 function suckParticles(x,y,n,colors,shape='voidmote',radius=2.6){
+  n=Math.max(2,Math.round(n*0.6));
   for(let i=0;i<n;i++){
     const a=Math.random()*Math.PI*2, d=radius*(0.55+Math.random()*0.65);
     spawnParticle({mode:'converge',x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*0.8,
       sx:x+Math.cos(a)*d,sy:y+Math.sin(a)*d*0.8,
       mx:x+Math.cos(a+1.2)*d*0.55,my:y+Math.sin(a+1.2)*d*0.45,
       tx:x,ty:y,t:-Math.random()*0.08,dur:0.42+Math.random()*0.3,
-      color:colors[i%colors.length],shape,size:1.3+Math.random()*1.5,prio:2});
+      color:colors[i%colors.length],shape,size:1.7+Math.random()*1.7,prio:2});
     identityStats.sucked++;
   }
 }
 function spawnRift(x,y,opts={}){ // HOLLOW: uma fenda viva, forma muda a cada frame
-  if(rifts.length>=8) rifts.shift();
+  if(rifts.length>=6) rifts.shift();
   const r={x,y,t:-(opts.delay??0),dur:opts.dur??1.15,scale:opts.scale??1,
     elong:opts.elong??1.25,angle:opts.angle??(mulberry(currentCastSeed)()*Math.PI),
     mode:opts.mode||'rupture',vx:opts.vx??0,vy:opts.vy??0,
@@ -1438,7 +1442,7 @@ function drawSerpents(camX,camY){
 
 // ===== MANIFESTAÇÕES DISTINTAS POR ARQUÉTIPO (família != objeto único) =====
 function spawnManifest(type,x,y,opts={}){
-  if(manifests.length>=44) manifests.shift();
+  if(manifests.length>=28) manifests.shift();
   const m={type,x,y,t:-(opts.delay??0),dur:opts.dur??1.15,scale:opts.scale??1,
     dx:opts.dx??0,dy:opts.dy??0,variant:opts.variant??0,
     style:opts.style??(typeof KNIGHT!=='undefined'?KNIGHT.mastery:null),
@@ -1462,7 +1466,7 @@ function spawnManifest(type,x,y,opts={}){
 // fast (facetas chapadas, sem gradiente) p/ tileFx e shards pequenos.
 const ICE_STATS={shards:0,eruptions:0,rings:0,mist:0,sparks:0,peakShards:0,frameShards:0,skipped:0};
 function iceFrameBudget(){ const q=(typeof quality!=='undefined')?quality:'alto';
-  return q==='alto'?430:q==='medio'?300:190; }
+  return q==='alto'?260:q==='medio'?180:110; }
 function iceCountScale(origin){
   const q=(typeof quality!=='undefined')?quality:'alto';
   let s=q==='alto'?1:q==='medio'?0.72:0.48;
@@ -1864,16 +1868,16 @@ function drawManifests(camX,camY){
       const form=easeOutBack(Math.min(1,Math.max(0,(p-0.14)/0.4)))*(p>0.8?1-(p-0.8)*2.6:1);
       for(let ring=0;ring<2;ring++){
         const rr=(0.5+easeOutCubic(Math.min(1,p*1.25))-ring*0.32)*3.4*TILE; if(rr<10)continue;
-        const n=quality==='alto'?22:quality==='medio'?16:12;
+        const n=quality==='alto'?14:quality==='medio'?11:8;
         for(let i=0;i<n;i++){ const a=i/n*Math.PI*2+ring*0.31+m.t*0.55;
           const fx=cx+Math.cos(a)*rr, fy=cy+14+Math.sin(a)*rr*0.8;
-          drawFlameTongueUp(fx,fy,(40-ring*9)*S*Math.sin(Math.min(1,p*1.3)*Math.PI*0.6+0.25),
-            6.5*S,Math.cos(a)*0.42,env*(0.95-ring*0.18),
+          drawFlameTongueUp(fx,fy,(46-ring*10)*S*Math.sin(Math.min(1,p*1.3)*Math.PI*0.6+0.25),
+            8*S,Math.cos(a)*0.42,env*(0.95-ring*0.18),
             (m.seed^Math.imul(i+ring*41+3,2654435761))>>>0); }
       }
       drawPhoenix(cx,cy-6,1.28*S,Math.min(1,env+0.25),m.seed,m.t,Math.max(0.02,form));
       ctx.save(); ctx.globalCompositeOperation='lighter'; // brasas em espiral subindo
-      for(let i=0;i<16;i++){ const u=((m.t*0.55+i*0.19)%1), a=i*2.4+m.t*2.6;
+      for(let i=0;i<10;i++){ const u=((m.t*0.55+i*0.19)%1), a=i*2.4+m.t*2.6;
         ctx.fillStyle='rgba(255,190,80,'+(env*(1-u))+')';
         ctx.beginPath(); ctx.arc(cx+Math.cos(a)*(16+u*58)*S,cy+12-u*104*S,2.4-u*1.3,0,7); ctx.fill(); }
       ctx.restore();
@@ -1890,14 +1894,14 @@ function drawManifests(camX,camY){
           (m.seed+i*977)>>>0); }
     } else if(m.type==='worldBloom'){ // TERA mas: árvore World Bloom + raízes + placas na borda
       const form=easeOutBack(Math.min(1,Math.max(0,(p-0.08)/0.42)))*(p>0.84?1-(p-0.84)*2.8:1);
-      for(let i=0;i<8;i++){ const a=i/8*Math.PI*2+0.2; // raízes se espalhando sqm a sqm
+      for(let i=0;i<6;i++){ const a=i/6*Math.PI*2+0.2; // raízes se espalhando sqm a sqm
         const len=(2.6+easeOutCubic(Math.min(1,p*1.3))*2.2)*TILE;
-        drawVine(cx,cy+15,len,a,env*0.95,(m.seed^Math.imul(i+7,2654435761))>>>0,6,3.6*S); }
-      for(let i=0;i<6;i++){ const a=i/6*Math.PI*2+0.5, rr=3.15*TILE;
+        drawVine(cx,cy+15,len,a,env*0.95,(m.seed^Math.imul(i+7,2654435761))>>>0,4,4.2*S); }
+      for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.5, rr=3.15*TILE;
         drawStonePlate(cx+Math.cos(a)*rr,cy+16+Math.sin(a)*rr*0.8,26*S,(38+(i%3)*9)*S*form,
           env,(m.seed^Math.imul(i+19,668265263))>>>0,Math.cos(a)*0.3); }
       drawWorldTree(cx,cy+16,1.22*S,Math.min(1,env+0.25),m.seed,m.t,Math.max(0.02,form));
-      for(let i=0;i<12;i++){ const u=((m.t*0.4+i*0.23)%1), a=i*2.1+m.t*1.7;
+      for(let i=0;i<7;i++){ const u=((m.t*0.4+i*0.23)%1), a=i*2.1+m.t*1.7;
         drawLeaf(cx+Math.cos(a)*(24+u*72)*S,cy-16-u*76*S,11*S,a+1.4,env*(1-u*0.5),
           (m.seed+i*131)>>>0); }
     } else if(m.type==='clawWave'){ // MORT hur: garras rasgam rente ao chão, sangue atrás
@@ -2367,15 +2371,15 @@ function setShake(on){
   if(b){ b.textContent=shakeOn?'Shake: ON':'Shake: OFF';
     b.classList.toggle('active',!shakeOn); }
 }
-const CAPS={tileFx:220,particles:280,sigils:8,hands:8,orbs:24,auras:6,residues:70,lights:14,
-  clouds:56,bolts:36,beams:6,storms:4,flashes:4};
+const CAPS={tileFx:130,particles:170,sigils:6,hands:6,orbs:16,auras:6,residues:36,lights:10,
+  clouds:32,bolts:20,beams:6,storms:4,flashes:4};
 // Orçamento global de efeitos (multidão de players): prioridade
 // 2 = impacto/dano/player (nunca corta), 1 = normal, 0 = decoração/resíduo (corta primeiro).
 // Qualidade efetiva pode degradar sozinha se o FPS cair e recuperar depois.
 let userQuality='alto', quality='alto'; // alto | medio | baixo
-const QUALITY_BUDGET={alto:{particles:280,tileFx:220,clouds:56,bolts:36,residues:70,bloom:0.44,bloomScale:0.5,lightSources:28},
-  medio:{particles:180,tileFx:160,clouds:36,bolts:24,residues:40,bloom:0.32,bloomScale:0.4,lightSources:20},
-  baixo:{particles:110,tileFx:110,clouds:22,bolts:16,residues:20,bloom:0.16,bloomScale:0.33,lightSources:14}};
+const QUALITY_BUDGET={alto:{particles:170,tileFx:130,clouds:32,bolts:20,residues:36,bloom:0.44,bloomScale:0.5,lightSources:18},
+  medio:{particles:120,tileFx:95,clouds:22,bolts:14,residues:24,bloom:0.32,bloomScale:0.4,lightSources:14},
+  baixo:{particles:75,tileFx:65,clouds:14,bolts:10,residues:14,bloom:0.16,bloomScale:0.33,lightSources:10}};
 function budget(){ return QUALITY_BUDGET[quality]; }
 function evictLowest(arr,prioOf,incomingPrio){
   // remove o item mais antigo de menor prioridade se ele for menos importante que o novo
@@ -2403,19 +2407,19 @@ function spawnTileFx(x,y,kind,opts={}){
   if(tileFx.length>=cap && !evictLowest(tileFx,f=>f.prio??1,prio)) return;
   // mort: poucas nuvens GRANDES e suaves em vez de enxame de partículas pequenas
   // outros players: metade dos sub-elementos por sqm
-  const baseN = opts.parts??(kind==='mort'?2 : kind==='ice'?3 : kind==='earth'?3 : 4);
+  const baseN = opts.parts??(kind==='mort'?1 : kind==='ice'?2 : kind==='earth'?2 : kind==='fire'?2 : 1);
   const n = opts.parts?baseN:(isOtherFx()?Math.max(1,Math.ceil(baseN/2)):baseN);
   const parts=[];
   for(let i=0;i<n;i++) parts.push({
     ox:opts.single?0:(Math.random()-0.5)*0.62, oy:opts.single?0:(Math.random()-0.5)*0.4,
-    h:opts.single?1.35:0.55+Math.random()*0.75, w:opts.single?1.25:0.7+Math.random()*0.6,
+    h:opts.single?1.35:0.75+Math.random()*0.85, w:opts.single?1.25:0.95+Math.random()*0.7,
     ph:Math.random()*Math.PI*2, lag:Math.random()*0.16, lean:(Math.random()-0.5)*0.5,
     dsx:0.78+Math.random()*0.55, dsy:0.82+Math.random()*0.45, skew:(Math.random()-0.5)*0.4});
   tileFx.push({x,y,kind,t:0,dur:opts.dur??0.95,delay:opts.delay??0,
     seed:((currentCastSeed^(x*374761393)^(y*668265263))>>>0)%100000,parts,edge:opts.edge??0,prio,origin:effectOrigin});
   // resíduo é assinatura de vocação: Arcanista não suja (exceto TERA, que é vida)
   if(opts.residue!==false && (kindClass(kind)==='conj'||kind==='earth')
-      && Math.random()<(kind==='mort'?0.6:0.5)*fxScale())
+      && Math.random()<(kind==='mort'?0.3:0.25)*fxScale())
     spawnResidue(x,y,kind,(opts.delay??0)+0.35);
 }
 function spawnResidue(x,y,kind,delay=0){
@@ -2464,7 +2468,7 @@ function spawnParticle(p){
 }
 // canalização: partículas nascem do CENTRO do personagem e espiralam pra fora / pro orbe
 function channelParticles(tx,ty,colors,count=20,shape='mote'){
-  count=Math.max(2,Math.round(count*fxScale()));
+  count=Math.max(2,Math.round(count*0.7*fxScale()));
   for(let i=0;i<count;i++){
     const a=(i/count)*Math.PI*2+Math.random()*0.5;
     spawnParticle({mode:'converge',
@@ -2481,19 +2485,19 @@ function fieldParticles(tiles,colors,mode='rise',shape='mote',kind=null){
   // fim do 'rise' universal: brasa sobe (fire), veneno borbulha (earth), sangue cai (mort)
   if(kind&&!['fire','earth','mort'].includes(kind)) return;
   const shuffled=tiles.slice().sort(()=>Math.random()-0.5);
-  for(const [x,y] of shuffled.slice(0,Math.round((quality==='alto'?18:11)*fxScale()*supportScale))){ // suporte, não protagonista
+  for(const [x,y] of shuffled.slice(0,Math.round((quality==='alto'?9:6)*fxScale()*supportScale))){ // suporte, não protagonista
     spawnParticle({mode,x:x+(Math.random()-0.5)*0.7,y:y+(Math.random()-0.5)*0.7,
       vx:(Math.random()-0.5)*0.5,vy:-(0.7+Math.random()*0.9),
       t:-Math.random()*0.45,dur:0.9+Math.random()*0.6,
-      color:colors[(Math.random()*colors.length)|0],size:1.2+Math.random()*1.4,prio:0,shape});
+      color:colors[(Math.random()*colors.length)|0],size:1.7+Math.random()*1.7,prio:0,shape});
   }
 }
 function burstParticles(x,y,colors,count=12,speed=2.2,shape='mote'){
-  count=Math.max(2,Math.round(count*(isOtherFx()?0.45:1)));
+  count=Math.max(2,Math.round(count*0.65*(isOtherFx()?0.45:1)));
   for(let i=0;i<count;i++){
     const a=Math.random()*Math.PI*2, v=speed*(0.4+Math.random()*0.9);
     spawnParticle({x,y:y-0.3,vx:Math.cos(a)*v,vy:Math.sin(a)*v*0.7-0.8,grav:2.4,drag:1.2,
-      dur:0.45+Math.random()*0.4,color:colors[i%colors.length],size:1.3+Math.random()*1.4,prio:2,shape});
+      dur:0.45+Math.random()*0.4,color:colors[i%colors.length],size:1.7+Math.random()*1.7,prio:2,shape});
   }
 }
 // identidade por elemento = material, forma e movimento (nunca só recolor)
@@ -2548,7 +2552,7 @@ function addDynLight(x,y,rgb,radius=3,intensity=0.8,dur=0.7,prio=1){
 function fieldLights(tiles,kind,intensity=0.75,dur=0.95){
   const rgb=ELEMENT_LIGHT[kind]||[255,230,190];
   const sorted=tiles.slice().sort((a,b)=>(a[2]??0)-(b[2]??0));
-  const step=Math.max(1,Math.floor(sorted.length/7));
+  const step=Math.max(1,Math.floor(sorted.length/5));
   for(let i=0;i<sorted.length;i+=step){
     const L=addDynLight(sorted[i][0],sorted[i][1],rgb,2.5,intensity*0.85,dur,1);
     if(L) L.t=-(sorted[i][2]??0)*0.05; // onda de luz seguindo a propagação SQM
@@ -3708,7 +3712,7 @@ function drawTileFx(camX,camY){
         drawFlameTongueUp(bx,by+2,h,7.5*pt.w,pt.lean*0.55+Math.sin(f.t*8+pt.ph)*0.14,alpha,
           (f.seed^Math.imul(pi+3,2654435761))>>>0);
         if(pi===0){ ctx.save(); ctx.globalCompositeOperation='lighter';
-          for(let i=0;i<3;i++){ const u=((f.t*1.1+pt.ph+i*0.37)%1);
+          for(let i=0;i<2;i++){ const u=((f.t*1.1+pt.ph+i*0.37)%1);
             ctx.fillStyle='rgba(255,190,80,'+(alpha*(1-u))+')';
             ctx.beginPath(); ctx.arc(bx+Math.sin(pt.ph+i*2.2)*9,by-u*h*0.95,2-u,0,7); ctx.fill(); }
           ctx.restore(); }
@@ -3778,7 +3782,7 @@ function drawTileFx(camX,camY){
           (f.seed^Math.imul(pi+11,668265263))>>>0,3,2.8);
         drawVine(bx+13*pt.w,by+4,30*pt.w*grow,-2.5-pt.lean,alpha*0.95,
           (f.seed^Math.imul(pi+17,2246822519))>>>0,3,2.6);
-        if(pi===0) for(let i=0;i<3;i++)
+        if(pi===0) for(let i=0;i<2;i++)
           drawLeaf(bx+Math.cos(pt.ph+i*2.1)*13,by-8-Math.abs(Math.sin(f.t*3+i+pt.ph))*12,
             11,pt.ph+i*2.1+f.t,alpha,(f.seed+i*977)>>>0);
       }
@@ -3799,7 +3803,7 @@ function drawResidues(camX,camY){
     const spr=(SPR.blotch[r.kind]||SPR.blotch.energy)[sprVar(r.seed,2)];
     drawSpr(spr,cx,cy,44*r.r*2*shrink,29*r.r*2*shrink,alpha,Math.sin(r.seed)*0.35,sprVar(r.seed+5,2)===0);
     if(r.kind==='fire'){ // brasas esfriam: pontos quentes morrem um a um
-      for(let i=0;i<4;i++){
+      for(let i=0;i<2;i++){
         const life=1-p*(1.15+i*0.28); if(life<=0) continue;
         drawSpr(SPR.dust.ember[sprVar(r.seed+i*7,3)],cx+Math.cos(r.seed+i*1.9)*9,cy-2+Math.sin(r.seed+i)*3,
           8,8,alpha*life*(0.55+0.45*Math.sin(r.t*9+r.seed+i*2)),r.t*2+i);
@@ -4097,8 +4101,9 @@ function updateVisuals(dt){
     if(f.kind==='ice'&&!f.shattered&&f.t>f.dur*0.8){ // gelo quebra em partículas ao final
       f.shattered=true; fluidStats.iceShatters++;
       withEffectOrigin(f.origin||'self',()=>{
-        burstParticles(f.x,f.y-0.35,ELEMENTS.ice.parts,11,2.7,'shard');
-        for(let di=0;di<4;di++) spawnParticle({mode:'free',x:f.x+(Math.random()-0.5)*0.7,
+        if((f.seed%3)!==0) return; // perf: só 1/3 dos sqm estilhaça em partículas
+        burstParticles(f.x,f.y-0.35,ELEMENTS.ice.parts,7,2.7,'shard');
+        for(let di=0;di<2;di++) spawnParticle({mode:'free',x:f.x+(Math.random()-0.5)*0.7,
           y:f.y-0.2,vx:(Math.random()-0.5)*0.8,vy:0.5+Math.random()*0.7,grav:1.6,
           dur:0.55,shape:'droplet',color:'#bdeaff',size:1.2+Math.random(),prio:1});
       });
@@ -4149,7 +4154,7 @@ function updateVisuals(dt){
     if(r.t>=0&&(r.vx||r.vy)){ r.x+=r.vx*dt; r.y+=r.vy*dt; } // rasgo viaja, não fica desenhado
     if(r.t>=0&&r.t<r.dur){ // sucção contínua: poeira/luz do entorno morrem na fenda
       const wx=r.follow?player.px:r.x, wy=r.follow?player.py-0.25:r.y;
-      r.suckAcc=(r.suckAcc||0)+dt*(quality==='alto'?55:quality==='medio'?38:24);
+      r.suckAcc=(r.suckAcc||0)+dt*(quality==='alto'?28:quality==='medio'?20:12);
       const n=Math.floor(r.suckAcc); r.suckAcc-=n; if(n<=0) { if(r.t>r.dur) rifts.splice(i,1); continue; }
       withEffectOrigin(r.origin||'self',()=>
         suckParticles(wx,wy,n,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',1.6+1.7*r.scale));
@@ -4378,7 +4383,7 @@ function castKnight(id,opening){
       const tiles=propagateTiles(squareTiles(player.x,player.y,1),player.x,player.y,1)
         .filter(([x,y])=>!(x===player.x&&y===player.y));
       spawnManifest('whirl',player.px,player.py-0.2,{dur:0.75,scale:1.15});
-      burstParticles(player.px,player.py-0.3,['#bdeaff','#8fb8d8','#ffffff'],16,3.2,'shard');
+      burstParticles(player.px,player.py-0.3,['#bdeaff','#8fb8d8','#ffffff'],12,3.2,'shard');
       knightLight(player.px,player.py,3.2,0.95,0.7); addShake(1.4,0.18);
       knightHitTiles(tiles,55,80,{melee:true,spell:true});
     } break;
@@ -4388,7 +4393,7 @@ function castKnight(id,opening){
       const tiles=propagateTiles(squareTiles(player.x,player.y,r),player.x,player.y,r)
         .filter(([x,y])=>!(x===player.x&&y===player.y));
       spawnManifest('whirl',player.px,player.py-0.2,{dur:0.85,scale:exec?1.9:1.4,gran:true});
-      burstParticles(player.px,player.py-0.3,['#bdeaff','#8fb8d8','#ffffff'],exec?26:18,3.8,'shard');
+      burstParticles(player.px,player.py-0.3,['#bdeaff','#8fb8d8','#ffffff'],exec?18:13,3.8,'shard');
       knightLight(player.px,player.py,exec?4.4:3.4,1.05,0.8); addShake(exec?2.6:1.8,0.22);
       if(exec) addHitStop(0.035);
       knightHitTiles(tiles,85,125,{melee:true,big:true,spell:true}); // mesmo dano/cd p/ todos
@@ -4478,7 +4483,7 @@ function knightExplodeUlt(){
   const tiles=propagateTiles(squareTiles(player.x,player.y,3),player.x,player.y,3)
     .filter(([x,y])=>!(x===player.x&&y===player.y));
   spawnManifest('wallBlast',player.px,player.py-0.2,{dur:1.05,scale:2.2,absorbed});
-  burstParticles(player.px,player.py-0.4,['#ffffff','#bdeaff','#8fb8d8'],34,4.4,'shard');
+  burstParticles(player.px,player.py-0.4,['#ffffff','#bdeaff','#8fb8d8'],22,4.4,'shard');
   knightLight(player.px,player.py,5.2,1.25,1.0); addShake(4.2,0.34); addHitStop(0.05);
   const bonus=absorbed*25; // quanto mais absorveu, maior o dano final
   knightHitTiles(tiles,160+bonus,220+bonus,{big:true,slow:[0.5,3],spell:true});
@@ -4787,6 +4792,10 @@ function fillTiles(tiles,kind,opts={}){
   for(const [x,y,propDist] of tiles){
     // ripple pela distância de PROPAGAÇÃO: a onda chega atrasada atrás da porta
     const dist=propDist??Math.max(Math.abs(x-player.x),Math.abs(y-player.y));
+    // perf: campo gigante (mas) desbasta a borda em xadrez; partes maiores
+    // cobrem o sqm vizinho e a manifestação protagonista carrega o centro.
+    // Só desenho: hitTiles usa a lista completa, dano/área intactos.
+    if(tiles.length>42&&dist>=4&&((x+y)&1)) continue;
     const edge=opts.edgeFrom?Math.max(0,Math.min(1,(dist-opts.edgeFrom)/3)):0;
     spawnTileFx(x,y,kind,{delay:(opts.delayBase??0)+(opts.ripple??0.028)*dist,
       dur:opts.dur??0.95,edge,prio:opts.prio??1});
@@ -4931,7 +4940,7 @@ function castMas(id,cfg,opening){
     } else if(cfg.kind==='hollow'){ // falha consumindo a área: bordas dobram, luz apaga
       spawnRift(player.px,player.py-0.3,{scale:1.85,elong:1.3,dur:1.7,mode:'field'});
       spawnManifest('fieldFailure',player.px,player.py,{dur:1.75});
-      suckParticles(player.px,player.py-0.3,34,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',5.2);
+      suckParticles(player.px,player.py-0.3,22,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',5.2);
       spawnFlow(tiles,'hollow',{mode:'vortex',ox:player.px,oy:player.py,dur:1.4,opening});
       addHitStop(0.05);
     } else if(cfg.kind==='mort'){ // sigilo gigante sangra; mãos nos vértices
@@ -4973,13 +4982,13 @@ function castArea(id,cfg,opening){
       if(centerReached) spawnManifest('icePlate',cx,cy-0.2,{dur:1.4});
     } else if(cfg.kind==='hollow'){ // implosão localizada: espaço colapsa p/ ponto ausente
       if(centerReached) spawnManifest('implosion',cx,cy-0.25,{dur:1.3,scale:1.15});
-      suckParticles(cx,cy-0.25,34,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',3.6);
+      suckParticles(cx,cy-0.25,22,['#e6dcff','#9d8fd8','#ffffff'],'voidmote',3.6);
       spawnFlow(tiles,'hollow',{mode:'vortex',ox:cx,oy:cy,dur:1.1,opening});
       addHitStop(0.04);
     } else if(cfg.kind==='mort'){ // ferida espiritual aberta sobre a área, sangrando
       fillTiles(tiles,'mort',{ripple:0.05,dur:1.5,prio:2});
       if(centerReached) spawnManifest('spiritWound',cx,cy-0.55,{dur:1.65,scale:1.25});
-      for(let i=0;i<22;i++){ // gotas pesadas caindo da ferida
+      for(let i=0;i<12;i++){ // gotas pesadas caindo da ferida
         const tile=tiles[(Math.random()*tiles.length)|0]; if(!tile) break;
         spawnParticle({mode:'free',x:tile[0]+(Math.random()-0.5)*0.8,y:tile[1]-2.2,
           vx:(Math.random()-0.5)*0.4,vy:1.2,grav:5.5,drag:0.1,
@@ -5444,22 +5453,57 @@ const OUTFITS={
     {id:'recruta',name:'Recruta de Krimhorn'},
     {id:'veterano',name:'Veterano da Vanguarda'},
   ],
+  // Mago: outfits clássicos + skin própria por elemento (hollow/mort/san/
+  // flam/frigo/tera/vis), cada uma com Addon 1/2/3 combináveis. O campo
+  // element do estado é derivado daqui e sincronizado online.
   arc:[
     {id:'arcanista',name:'Arcanista',hood:false},
     {id:'runico',name:'Arcanista Rúnico',hood:true},
     {id:'arquimago',name:'Arquimago Azul',hood:true,grand:true},
+    {id:'hollow',name:'Arcanista Hollow',element:'hollow',hood:true},
+    {id:'mort',name:'Arcanista Mort',element:'mort',hood:true},
+    {id:'san',name:'Arcanista San',element:'san',hood:true},
+    {id:'flam',name:'Arcanista Flam',element:'flam',hood:true},
+    {id:'frigo',name:'Arcanista Frigo',element:'frigo',hood:true},
+    {id:'tera',name:'Arcanista Tera',element:'tera',hood:true},
+    {id:'vis',name:'Arcanista Vis',element:'vis',hood:true},
   ],
   conj:[
     {id:'conjurador',name:'Conjurador',hat:true},
     {id:'bruxo',name:'Bruxo do Hollow',hat:true,dark:true},
     {id:'mestre',name:'Mestre do Cajado',hat:true,grand:true},
+    {id:'hollow',name:'Conjurador Hollow',element:'hollow',hat:true},
+    {id:'mort',name:'Conjurador Mort',element:'mort',hat:true},
+    {id:'san',name:'Conjurador San',element:'san',hat:true},
+    {id:'flam',name:'Conjurador Flam',element:'flam',hat:true},
+    {id:'frigo',name:'Conjurador Frigo',element:'frigo',hat:true},
+    {id:'tera',name:'Conjurador Tera',element:'tera',hat:true},
+    {id:'vis',name:'Conjurador Vis',element:'vis',hat:true},
   ],
 };
 const OUTFIT_DEFAULTS={
-  knight:{outfit:'recruta',sex:'m',addon1:false,addon2:true,addon3:false,colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
-  arc:{outfit:'arcanista',addon1:false,addon2:false,colors:{head:'#2b1d12',primary:'#24407e',secondary:'#3f6fd8',detail:'#7fd4ff'}},
-  conj:{outfit:'conjurador',addon1:false,addon2:false,colors:{head:'#1c1410',primary:'#7e1f16',secondary:'#c0392b',detail:'#ffb35c'}},
+  knight:{outfit:'recruta',sex:'m',element:'classico',addon1:false,addon2:true,addon3:false,colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
+  arc:{outfit:'arcanista',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,colors:{head:'#2b1d12',primary:'#24407e',secondary:'#3f6fd8',detail:'#7fd4ff'}},
+  conj:{outfit:'conjurador',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,colors:{head:'#1c1410',primary:'#7e1f16',secondary:'#c0392b',detail:'#ffb35c'}},
 };
+// Skins por elemento (mago arc/conj + San do paladin): paleta sugerida e
+// labels dos Addon 1/2/3. Espelha drawPixelChar.ELEMENT_SKINS (pixel-char.js);
+// cores Head/Primary/Secondary/Detail continuam recoloríveis sem perder a
+// identidade (acentos do elemento são fixos no renderer).
+const ELEMENT_OUTFITS={
+  hollow:{label:'Hollow',colors:{'head': '#17102b', 'primary': '#1b1430', 'secondary': '#3b2566', 'detail': '#b79cff'},addons:['Addon 1 · Coroa de acreção', 'Addon 2 · Debris orbitando', 'Addon 3 · Anel de acreção']},
+  mort:{label:'Mort',colors:{'head': '#2a2a2e', 'primary': '#232428', 'secondary': '#4a4d52', 'detail': '#c0161d'},addons:['Addon 1 · Chifres de cinza', 'Addon 2 · Manto rasgado de sangue', 'Addon 3 · Garras e sigilo']},
+  san:{label:'San',colors:{'head': '#4a2f14', 'primary': '#e8e0cc', 'secondary': '#b8860b', 'detail': '#ffe97a'},addons:['Addon 1 · Diadema da cruz', 'Addon 2 · Raios radiantes', 'Addon 3 · Cruz se formando']},
+  flam:{label:'Flam',colors:{'head': '#2b1408', 'primary': '#6e1a0d', 'secondary': '#a8320f', 'detail': '#ffb35c'},addons:['Addon 1 · Crista de fênix', 'Addon 2 · Serpente de chama', 'Addon 3 · Asas de fênix']},
+  frigo:{label:'Frigo',colors:{'head': '#274b63', 'primary': '#2c5f86', 'secondary': '#7fc4e8', 'detail': '#dff6ff'},addons:['Addon 1 · Coroa de cristais', 'Addon 2 · Cristais nas costas', 'Addon 3 · Placas de gelo']},
+  tera:{label:'Tera',colors:{'head': '#2e2412', 'primary': '#3d4a22', 'secondary': '#5d7a35', 'detail': '#c9e88a'},addons:['Addon 1 · Galhos e folhas', 'Addon 2 · Raízes e cipós', 'Addon 3 · Pedra e árvore']},
+  vis:{label:'Vis',colors:{'head': '#1d1030', 'primary': '#2c1a52', 'secondary': '#5a2ea6', 'detail': '#d0a2ff'},addons:['Addon 1 · Nós na coroa', 'Addon 2 · Circuito ramificado', 'Addon 3 · Constelação']},
+};
+const ELEMENT_IDS=Object.keys(ELEMENT_OUTFITS);
+function outfitElementOf(p,outfitId){ const d=(OUTFITS[p]||[]).find(o=>o.id===outfitId);
+  return (d&&d.element)||'classico'; }
+function outfitIdForElement(p,element){ const d=(OUTFITS[p]||[]).find(o=>o.element===element);
+  return d?d.id:null; }
 // grade de cores estilo Tibia: matizes x tons + cinzas
 const OUTFIT_PALETTE=(()=>{ const out=[];
   for(let row=0;row<7;row++) for(let col=0;col<19;col++){
@@ -5479,10 +5523,18 @@ function outfitState(p){ p=p||path;
     if(legacy){ st[legacy]=true; st.outfit='recruta'; }
     delete st.extras; // extras antigos conflitam com a board do Knight
   }
-  if(!OUTFITS[p].some(o=>o.id===st.outfit)) st.outfit=OUTFIT_DEFAULTS[p].outfit;
+  if(!OUTFITS[p].some(o=>o.id===st.outfit)){
+    // save/cliente com element válido mas outfit desconhecido: usa a skin
+    // daquele elemento nesta vocação; senão volta ao padrão da vocação.
+    st.outfit=outfitIdForElement(p,st.element)||OUTFIT_DEFAULTS[p].outfit; }
+  // element é derivado do outfit (fonte única); saves antigos sem element
+  // viram 'classico' sem trocar outfit/cores/addons que já tinham.
+  st.element=outfitElementOf(p,st.outfit);
   st.sex=st.sex==='f'?'f':'m';
   st.addon1=!!st.addon1; st.addon2=!!st.addon2; st.addon3=!!st.addon3;
-  st.colors={...OUTFIT_DEFAULTS[p].colors,...(st.colors||{})};
+  const baseColors=(st.element!=='classico'&&!st.colors)
+    ? ELEMENT_OUTFITS[st.element].colors : OUTFIT_DEFAULTS[p].colors;
+  st.colors={...baseColors,...(st.colors||{})};
   return st; }
 function outfitDef(p,st){ return OUTFITS[p].find(o=>o.id===(st||outfitState(p)).outfit)||OUTFITS[p][0]; }
 let outfitOverride=null; // preview: {path,state} sem aplicar
@@ -5588,9 +5640,30 @@ function closeOutfit(apply){
   const el=document.getElementById('outfit-panel');
   if(el&&el.classList) el.classList.remove('open');
   return !!apply; }
+function outfitPaletteFor(p,def){ return def&&def.element
+  ? ELEMENT_OUTFITS[def.element].colors : OUTFIT_DEFAULTS[p].colors; }
+function outfitApplySelection(p,draft,outfitId,forcePalette){
+  const prevDef=outfitDef(p,draft);
+  const prevPalette=outfitPaletteFor(p,prevDef);
+  const uncustomized=['head','primary','secondary','detail']
+    .every(k=>draft.colors&&draft.colors[k]===prevPalette[k]);
+  draft.outfit=outfitId;
+  draft.element=outfitElementOf(p,outfitId);
+  // Trocar de skin aplica a paleta do elemento só se as cores ainda eram a
+  // paleta anterior (não apaga recolorização do jogador ao navegar); chip
+  // de elemento força a paleta. Recolorir depois é livre nas abas de cor.
+  if(forcePalette||uncustomized)
+    draft.colors={...outfitPaletteFor(p,outfitDef(p,draft))};
+}
 function outfitCycle(delta){ const list=OUTFITS[path];
   const i=list.findIndex(o=>o.id===outfitUI.draft.outfit);
-  outfitUI.draft.outfit=list[(i+delta+list.length)%list.length].id; syncOutfitUI(); }
+  outfitApplySelection(path,outfitUI.draft,
+    list[(i+delta+list.length)%list.length].id,false); syncOutfitUI(); }
+function outfitSelectElement(element){ if(!outfitUI.draft) return;
+  const id=element==='classico' ? OUTFITS[path][0].id
+    : outfitIdForElement(path,element);
+  if(!id) return;
+  outfitApplySelection(path,outfitUI.draft,id,true); syncOutfitUI(); }
 function syncOutfitUI(){
   const d=outfitUI.draft; if(!d) return;
   const name=document.getElementById('outfit-name');
@@ -5599,14 +5672,34 @@ function syncOutfitUI(){
         a3=document.getElementById('outfit-addon3');
   if(a1) a1.checked=!!d.addon1; if(a2) a2.checked=!!d.addon2; if(a3) a3.checked=!!d.addon3;
   const isKnight=path==='knight';
+  const def=outfitDef(path,d);
   const labels=isKnight?['Addon 1 · One-Hand','Addon 2 · Shield','Addon 3 · Two-Hand']
-                       :['Addon 1','Addon 2','Addon 3'];
+    : def.element ? ELEMENT_OUTFITS[def.element].addons
+    : path==='paladin' ? ['Addon 1 · Ombreiras e diadema alado',
+        'Addon 2 · Emblema solar e capa radiante','Addon 3 · Cruz se formando']
+    : path==='conj' ? ['Addon 1 · Chapéu alto e anéis na barba',
+        'Addon 2 · Orla de brasas','Addon 3 · Manto de brasas']
+    : ['Addon 1 · Capuz rúnico','Addon 2 · Runas flutuantes',
+        'Addon 3 · Manto celeste'];
   labels.forEach((txt,i)=>{ const sp=document.getElementById('outfit-addon'+(i+1)+'-label');
     if(sp) sp.textContent=txt; });
   const a3row=document.getElementById('outfit-addon3-row');
-  if(a3row&&a3row.style) a3row.style.display=isKnight?'flex':'none';
+  if(a3row&&a3row.style) a3row.style.display='flex'; // Addon 3 em todas
   const sexRow=document.getElementById('outfit-sex-row');
-  if(sexRow&&sexRow.style) sexRow.style.display=isKnight?'flex':'none';
+  if(sexRow&&sexRow.style) sexRow.style.display='flex'; // masc/fem em todas
+  // chips de elemento: mago tem os 7, paladin só San, knight nenhum
+  const elBox=document.getElementById('outfit-elements');
+  if(elBox){
+    const els=isKnight?[]:path==='paladin'?['san']:ELEMENT_IDS;
+    elBox.style.display=els.length?'flex':'none';
+    if(elBox.children) for(const b of elBox.children){
+      const el=b.dataset&&b.dataset.element;
+      if(!el) continue; // rotulo do grupo
+      const show=el==='classico'||els.includes(el);
+      if(b.style) b.style.display=show?'':'none';
+      const active=(def.element||'classico')===el;
+      if(b.classList) b.classList.toggle('active',active);
+      if(b.setAttribute) b.setAttribute('aria-pressed',String(active)); } }
   for(const sx of ['m','f']){ const b=document.getElementById('outfit-sex-'+sx);
     if(!b) continue;
     if(b.classList) b.classList.toggle('active',(d.sex==='f'?'f':'m')===sx);
@@ -5657,6 +5750,17 @@ function buildOutfitUI(){
       b.addEventListener('click',()=>{ if(outfitUI.draft){
         outfitUI.draft.colors[outfitUI.tab]=color; syncOutfitUI(); } });
       grid.appendChild(b); } }
+  const elBox=document.getElementById('outfit-elements');
+  if(elBox&&!(elBox.querySelector&&elBox.querySelector('.outfit-element'))&&typeof document!=='undefined'&&document.createElement){
+    const mk=(element,label)=>{ const b=document.createElement('button');
+      b.type='button'; b.className='outfit-element'; b.textContent=label;
+      if(b.dataset) b.dataset.element=element;
+      b.title=element==='classico'?'Outfit clássico da vocação'
+        :'Skin '+label+' (aplica a paleta do elemento)';
+      b.addEventListener('click',()=>outfitSelectElement(element));
+      elBox.appendChild(b); };
+    mk('classico','Clássico');
+    for(const el of ELEMENT_IDS) mk(el,ELEMENT_OUTFITS[el].label); }
   const on=(id,fn)=>{ const el=document.getElementById(id);
     if(el) el.addEventListener('click',fn); };
   on('outfit-ok',()=>closeOutfit(true));
@@ -6214,7 +6318,8 @@ function onlineLocalState(){
   const st=outfitState(path);
   return {v:1,k:'state',id:ONLINE.id,name:ONLINE.name,join:ONLINE.joinTs,
     path,mastery:KNIGHT.mastery,weapon:KNIGHT.weapon,ice:!!KNIGHT.iceOn,
-    outfit:{outfit:st.outfit,sex:st.sex==='f'?'f':'m',
+    outfit:{outfit:st.outfit,element:st.element||'classico',
+      sex:st.sex==='f'?'f':'m',
       addon1:!!st.addon1,addon2:!!st.addon2,addon3:!!st.addon3,
       colors:{...st.colors}},
     x:+player.px.toFixed(2),y:+player.py.toFixed(2),dir:player.dir,
@@ -6229,18 +6334,24 @@ function onlineSanitizeState(m){
   const col=v=>typeof v==='string'&&/^(#[0-9a-f]{6}|hsl\(\d{1,3},\d{1,3}%,\d{1,3}%\))$/i.test(v)
     ?v:'#888888';
   const o=(m.outfit&&typeof m.outfit==='object')?m.outfit:{};
-  let outfitId=OUTFITS[p].some(x=>x.id===o.outfit)?o.outfit:OUTFITS[p][0].id;
+  let outfitId=OUTFITS[p].some(x=>x.id===o.outfit)?o.outfit:null;
   const addons={addon1:!!o.addon1,addon2:!!o.addon2,addon3:!!o.addon3};
   if(p==='knight'){ // cliente antigo: dual/guardian/executioner -> recruta+addon
     const legacy=KNIGHT_LEGACY_OUTFITS[o.outfit];
     if(legacy){ outfitId='recruta'; addons[legacy]=true; } }
+  // element: cliente antigo não manda (deriva do outfit); cliente novo com
+  // outfit desconhecido mas element válido cai na skin daquele elemento.
+  const sentElement=ELEMENT_IDS.includes(o.element)?o.element:null;
+  if(!outfitId) outfitId=(sentElement&&outfitIdForElement(p,sentElement))
+    ||OUTFITS[p][0].id;
+  const element=outfitElementOf(p,outfitId);
   const oc=(o.colors&&typeof o.colors==='object')?o.colors:{};
   return {id:m.id,name:onlineCleanText(m.name,16)||'Jogador',
     join:num(m.join,0,9e15,Date.now()),path:p,
     mastery:['onehand','shield','twohand'].includes(m.mastery)?m.mastery:'shield',
     weapon:['sword','axe','club'].includes(m.weapon)?m.weapon:'sword',
     ice:!!m.ice,
-    outfit:{outfit:outfitId,sex:o.sex==='f'?'f':'m',
+    outfit:{outfit:outfitId,element,sex:o.sex==='f'?'f':'m',
       addon1:addons.addon1,addon2:addons.addon2,addon3:addons.addon3,
       colors:{head:col(oc.head),primary:col(oc.primary),
         secondary:col(oc.secondary),detail:col(oc.detail)}},
@@ -6843,14 +6954,14 @@ function cycleQuality(){
 let frameEma=16,slowFrames=0,fastFrames=0;
 function autoQuality(dtMs){
   frameEma=frameEma*0.95+dtMs*0.05;
-  if(frameEma>27){ slowFrames++; fastFrames=0; }
-  else if(frameEma<18){ fastFrames++; slowFrames=0; }
+  if(frameEma>23.5){ slowFrames++; fastFrames=0; }
+  else if(frameEma<17){ fastFrames++; slowFrames=0; }
   else { slowFrames=0; fastFrames=0; }
   const order=['baixo','medio','alto'];
-  if(slowFrames>90&&quality!=='baixo'){
+  if(slowFrames>40&&quality!=='baixo'){
     setQuality(order[order.indexOf(quality)-1],false);
     slowFrames=0; frameEma=20;
-  } else if(fastFrames>420&&order.indexOf(quality)<order.indexOf(userQuality)){
+  } else if(fastFrames>300&&order.indexOf(quality)<order.indexOf(userQuality)){
     setQuality(order[order.indexOf(quality)+1],false);
     fastFrames=0;
   }
@@ -6932,9 +7043,12 @@ requestAnimationFrame(loop);
  *     x, y,                // âncora nos PÉS, centro (ex.: sx+16, sy+30)
  *     scale: 1,            // 1 = tamanho de jogo; inteiro no preview (3,4...)
  *     colors: {head, primary, secondary, detail}, // hex/hsl/rgb (outfit)
- *     addon1, addon2, addon3, // booleanos, significado por vocação (ver abaixo)
- *     sex: 'm'|'f',        // knight (default 'm')
- *     outfit: 'recruta'|'veterano', // knight (default 'recruta')
+ *     addon1, addon2, addon3, // booleanos, significado por vocação/elemento
+ *     sex: 'm'|'f',        // todas as vocações (default 'm')
+ *     outfit: 'recruta'|'veterano' (knight) | id do elemento (mago/paladin)
+ *     element: 'classico'|'hollow'|'mort'|'san'|'flam'|'frigo'|'tera'|'vis'
+ *              // skin por elemento do mago (arc/conj) e San do paladin;
+ *              // se omitido, deriva de outfit quando ele é um elemento
  *     extras: [],          // ver EXTRAS por vocação abaixo
  *     walkPhase: 0..1, moving: bool,
  *     castK: 0..1,         // progresso/quantidade de conjuração (braços+brilho)
@@ -6947,8 +7061,11 @@ requestAnimationFrame(loop);
  *     shadow: bool         // sombra pixelada dithered sob os pés (default false)
  *   })
  *
- * Addons:  arc    a1=capuz rúnico  a2=runas flutuantes
+ * Addons:  arc    a1=capuz rúnico  a2=runas flutuantes  a3=manto celeste
  *          conj   a1=chapéu alto c/ gemas + anéis na barba  a2=orla de brasas
+ *                 a3=manto de brasas + selo no peito
+ *          mago c/ elemento: a1=cabeça/ombros a2=costas/órbita a3=forma
+ *                 grande atrás (ver ELEMENT_SKINS; labels por elemento)
  *          knight a1=One-Hand: correias cruzadas+coldres+troféus
  *                 a2=Shield: elmo fechado c/ crista (fem cristais)+escudo Leão nas costas
  *                 a3=Two-Hand: elmo c/ cristais+manto de pele+arma 2H nas costas
@@ -6956,7 +7073,9 @@ requestAnimationFrame(loop);
  *                 escudo na frente, arma da variante; implica a1+a2+a3 visual)
  *                 cores knight: primary=armadura secondary=capa/saiote/tecido
  *                 detail=trim/ornamento head=cabelo/crista (pele/gelo fixos)
- *          paladin a1=ombreiras douradas+diadema alado  a2=emblema solar+capa radiante
+ *          paladin a1=ombreiras douradas+diadema alado  a2=emblema solar+capa
+ *                 radiante  a3=cruz dourada se formando atrás; skin San
+ *                 troca os acentos p/ cruz/raios (labels em ELEMENT_SKINS.san)
  * Extras:  knight (ignorados: conflitam com a board da Vanguarda)
  *          arc    'pointyhat'|'orbs'|'starcloak'
  *          conj   'mask'|'skullstaff'|'shoulderflames'
@@ -6980,7 +7099,7 @@ var FIXED = {
   skin:'#e8b48c', beard:'#e6dfd0', fur:'#eef4fa', steel:'#aebfd0',
   gold:'#d9a441', leather:'#5a3d24', wood:'#6b4a2a', bone:'#ece4d0',
   dark:'#241a12', white:'#f7f4ec', ice:'#aee6ff', ember:'#ff8a3c',
-  holy:'#ffe9a3', blood:'#a8231c'
+  holy:'#ffe9a3', blood:'#a8231c', void:'#7a4dff', leaf:'#4da33a'
 };
 // tons por material: índice 0..6, 3 = cor base
 var TONE_AMT = [-0.66, -0.44, -0.22, 0, 0.20, 0.42, 0.66];
@@ -7034,7 +7153,7 @@ function buildPalette(colors) {
     K: FIXED.skin, B: FIXED.beard, F: FIXED.fur, M: FIXED.steel,
     G: FIXED.gold, L: FIXED.leather, W: FIXED.wood, O: FIXED.bone,
     X: FIXED.dark, A: FIXED.white, I: FIXED.ice, E: FIXED.ember,
-    Y: FIXED.holy, R: FIXED.blood
+    Y: FIXED.holy, R: FIXED.blood, U: FIXED.void, N: FIXED.leaf
   };
   var pal = {};
   Object.keys(bases).forEach(function (k) {
@@ -8041,6 +8160,586 @@ function drawKnight(p, glow, o) {
     }
 }
 
+// ---------------------------------------------------------------- skins por elemento
+// Mago (arc/conj) tem outfit próprio por elemento; paladin tem a skin San.
+// A vocação continua mandando na silhueta-base (capuz+grimório / chapéu+
+// barba-ou-cabelo+cajado / túnica+arco) e o elemento muda manto, ombros,
+// cabeça e aura: identidade fixa nos acentos (U=vazio, N=folha, R=sangue,
+// Y/G=holy, E=brasa, I=gelo) mesmo recolorindo Head/Primary/Secondary/
+// Detail. Addon 1 = cabeça/ombros, Addon 2 = costas/órbita/serpente,
+// Addon 3 = forma grande atrás + acento frontal; combináveis entre si.
+var ELEMENT_SKINS = {
+  hollow: { label:'Hollow', colors:{head:'#17102b',primary:'#1b1430',secondary:'#3b2566',detail:'#b79cff'},
+    addons:['Addon 1 · Coroa de acreção','Addon 2 · Debris orbitando','Addon 3 · Anel de acreção'] },
+  mort:   { label:'Mort', colors:{head:'#2a2a2e',primary:'#232428',secondary:'#4a4d52',detail:'#c0161d'},
+    addons:['Addon 1 · Chifres de cinza','Addon 2 · Manto rasgado de sangue','Addon 3 · Garras e sigilo'] },
+  san:    { label:'San', colors:{head:'#4a2f14',primary:'#e8e0cc',secondary:'#b8860b',detail:'#ffe97a'},
+    addons:['Addon 1 · Diadema da cruz','Addon 2 · Raios radiantes','Addon 3 · Cruz se formando'] },
+  flam:   { label:'Flam', colors:{head:'#2b1408',primary:'#6e1a0d',secondary:'#a8320f',detail:'#ffb35c'},
+    addons:['Addon 1 · Crista de fênix','Addon 2 · Serpente de chama','Addon 3 · Asas de fênix'] },
+  frigo:  { label:'Frigo', colors:{head:'#274b63',primary:'#2c5f86',secondary:'#7fc4e8',detail:'#dff6ff'},
+    addons:['Addon 1 · Coroa de cristais','Addon 2 · Cristais nas costas','Addon 3 · Placas de gelo'] },
+  tera:   { label:'Tera', colors:{head:'#2e2412',primary:'#3d4a22',secondary:'#5d7a35',detail:'#c9e88a'},
+    addons:['Addon 1 · Galhos e folhas','Addon 2 · Raízes e cipós','Addon 3 · Pedra e árvore'] },
+  vis:    { label:'Vis', colors:{head:'#1d1030',primary:'#2c1a52',secondary:'#5a2ea6',detail:'#d0a2ff'},
+    addons:['Addon 1 · Nós na coroa','Addon 2 · Circuito ramificado','Addon 3 · Constelação'] }
+};
+function elPatch(p, x, y, mat, tone) { // só pinta sobre o corpo já desenhado
+  if (p.get(Math.round(x), Math.round(y))) p.set(x, y, mat, tone);
+}
+function elShard(p, glow, x, y, h, lean, mat, glowMat) { // cristal facetado
+  for (var i = 0; i < h; i++) {
+    var wdt = i < h*0.45 ? 1 : 0;
+    var xx = x + Math.round(lean*i/Math.max(1, h-1));
+    for (var d = -wdt; d <= wdt; d++)
+      p.set(xx+d, y-i, mat, d < 0 ? 6 : (d > 0 ? 2 : 5));
+    if (i % 3 === 2) p.set(xx, y-i, 'A', 6); // faceta clara
+  }
+  p.set(x+lean, y-h, mat, 6);
+  if (glow && glowMat) glow.set(x+lean, y-h+1, glowMat, 6, 0.55);
+}
+function elLeaf(p, x, y, sgn, big) { // folha pontuda com veio
+  var rows = big ? [[0,0],[1,1],[2,2],[3,1],[4,0]] : [[0,0],[1,1],[2,1],[3,0]];
+  rows.forEach(function (r) {
+    for (var d = -r[1]; d <= r[1]; d++)
+      p.set(x + sgn*r[0], y + d, 'N', d < 0 ? 5 : (d > 0 ? 2 : 4));
+  });
+  p.set(x + sgn*(big?5:4), y, 'N', 5);
+  p.set(x, y, 'W', 2); // talo
+}
+function elNode(p, glow, x, y, mat) { // nó de circuito / orbe pequeno
+  p.set(x, y-1, mat, 5); p.set(x-1, y, mat, 4); p.set(x+1, y, mat, 3);
+  p.set(x, y+1, mat, 2); p.set(x, y, 'A', 6);
+  if (glow) glow.set(x, y, mat, 6, 0.7);
+}
+function elRibbon(p, glow, x0, y0, len, sgn, t, phase, mat) { // fita ondulada
+  for (var i = 0; i < len; i++) {
+    var x = x0 + sgn*Math.round(i*0.55 + Math.sin(i*0.55 + t*3 + phase)*1.6);
+    var y = y0 + i;
+    p.set(x, y, mat, i % 4 === 3 ? 5 : 2);
+    p.set(x+sgn, y, mat, 1);
+    if (i % 5 === 4 && glow) glow.set(x, y, mat, 6, 0.4);
+  }
+}
+function elCrossForming(p, glow, cx, topY, botY, armY, halfArm, scaleK, t) {
+  // cruz dourada SE FORMANDO: segmentos desalinhados com ecos, nunca bloco sólido
+  var wdt = Math.max(1, Math.round(1.6*scaleK));
+  var seg = 0;
+  for (var y = topY; y <= botY; y += 4, seg++) {
+    var off = Math.round(Math.sin(seg*1.7 + t*1.3) * 1.1*scaleK);
+    var gap = (seg % 3 === 2) ? 1 : 0;
+    for (var yy = y; yy < Math.min(y+4-gap, botY+1); yy++)
+      for (var d = -wdt; d <= wdt; d++)
+        p.set(cx+off+d, yy, d === 0 ? 'Y' : 'G', d < 0 ? 5 : 3);
+    if (glow && seg % 2 === 0) glow.set(cx+off, y+1, 'Y', 6, 0.5);
+  }
+  seg = 0;
+  for (var x = cx-halfArm; x <= cx+halfArm; x += 4, seg++) {
+    var offY = Math.round(Math.cos(seg*1.9 + t*1.1) * 1.4*scaleK);
+    var gapX = (seg % 3 === 1) ? 1 : 0;
+    for (var xx = x; xx < Math.min(x+4-gapX, cx+halfArm+1); xx++)
+      for (var d2 = -wdt; d2 <= wdt; d2++)
+        p.set(xx, armY+offY+d2, d2 === 0 ? 'Y' : 'G', d2 < 0 ? 5 : 3);
+  }
+  if (glow) { glow.set(cx, armY, 'Y', 6, 0.9);
+    glow.set(cx-halfArm, armY, 'Y', 6, 0.5); glow.set(cx+halfArm, armY, 'Y', 6, 0.5); }
+}
+function elSigil(p, glow, cx, cy, r, t) { // sigilo de sangue: anel quebrado + triângulo + escorridos
+  for (var i = 0; i < 40; i++) {
+    var a = i/40*Math.PI*2;
+    if (i % 9 === 4) continue; // quebra do anel
+    var rr = r + (hash(i, 7, 401)-0.5)*1.6;
+    p.set(cx+Math.cos(a)*rr, cy+Math.sin(a)*rr*1.08, 'R', i%5===0?5:3);
+    if (i % 6 === 0) p.set(cx+Math.cos(a)*(rr-1), cy+Math.sin(a)*(rr-1)*1.08, 'R', 2);
+  }
+  var pts = [[cx, cy-r+2],[cx-r+3, cy+r-3],[cx+r-3, cy+r-3]];
+  for (var e = 0; e < 3; e++) {
+    var A = pts[e], B = pts[(e+1)%3];
+    p.line(A[0], A[1], B[0], B[1], 'R', 3, 1.3);
+  }
+  p.set(cx, cy+1, 'R', 5);
+  [-0.6, 0.1, 0.7].forEach(function (k, i) { // sangue escorrendo
+    var dx = Math.round(k*r), len = 3 + ((i*2 + Math.floor(t*1.5)) % 4);
+    for (var j = 0; j < len; j++) p.set(cx+dx, cy+r+1+j, 'R', j===len-1?4:2);
+  });
+  if (glow) glow.set(cx, cy, 'R', 6, 0.45);
+}
+function elHollowCore(p, glow, cx, cy, r, t) {
+  // núcleo negro IRREGULAR (ruído no raio, deslocado) + borda roxa fina.
+  // Nada de círculo perfeito: cada ângulo tem raio próprio.
+  var wob = Math.round(Math.sin(t*2.3)*0.7);
+  for (var dy = -r-2; dy <= r+2; dy++) for (var dx = -r-2; dx <= r+2; dx++) {
+    var a = Math.atan2(dy, dx);
+    var rr = r*(0.82 + 0.30*hash(Math.round((a+Math.PI)*7), 3, 409)
+                  + 0.10*Math.sin(a*3 + t*1.7));
+    var d = Math.hypot(dx - wob*0.4, dy*1.12);
+    if (d > rr+1.1) continue;
+    if (d > rr-0.2) p.set(cx+dx, cy+dy, 'U', hash(dx, dy, 411) > 0.35 ? 5 : 3);
+    else if (d > rr-1.0) p.set(cx+dx, cy+dy, 'U', 1);
+    else p.set(cx+dx, cy+dy, 'X', 0);
+  }
+  p.set(cx-r+1, cy-r+2, 'A', 6); // ponto de luz sugado na borda
+  if (glow) { glow.set(cx+r+1, cy-2, 'U', 6, 0.6);
+    glow.set(cx-r-1, cy+3, 'U', 5, 0.45); }
+}
+function elAccretionRing(p, glow, cx, cy, rx, ry, tilt, t, frontOnly) {
+  // anel de acreção INCLINADO e irregular, com falhas e espessura variável
+  for (var i = 0; i < 72; i++) {
+    var a = i/72*Math.PI*2 + t*0.35;
+    if (frontOnly && Math.sin(a) < 0.08) continue; // só o arco da frente
+    if (hash(i, 11, 419) < 0.14) continue;          // falhas no anel
+    var rr = 1 + (hash(i, 13, 421)-0.5)*0.13;
+    var x = cx + Math.cos(a)*rx*rr;
+    var y = cy + Math.sin(a)*ry*rr + Math.cos(a)*tilt;
+    var thick = hash(i, 17, 423) > 0.45 ? 2 : 1;
+    for (var d = 0; d < thick; d++)
+      p.set(x, y+d, 'U', Math.sin(a) > 0 ? (d?3:5) : 2);
+    if (i % 9 === 0 && glow) glow.set(x, y-1, 'U', 6, 0.55);
+  }
+}
+function elDebris(p, glow, cx, cy, t, n, rx, ry) { // fragmentos orbitando (tamanhos variados)
+  for (var i = 0; i < n; i++) {
+    var a = t*(0.7 + (i%3)*0.23) + i*2.399; // ângulo áureo: nunca simétrico
+    var x = cx + Math.cos(a)*(rx + Math.sin(t*1.9+i*2.1)*2.4);
+    var y = cy + Math.sin(a)*ry + Math.cos(a)*3.2;
+    var big = i % 3 === 0;
+    p.set(x, y, i%4===0 ? 'M' : 'U', big ? 5 : 4);
+    p.set(x+1, y, 'U', 3); p.set(x, y+1, 'X', 1);
+    if (big) { p.set(x-1, y, 'U', 4); p.set(x, y-1, 'U', 5); p.set(x+1, y+1, 'U', 2); }
+    if (glow) glow.set(x-1, y, 'U', 6, 0.4);
+  }
+}
+function elCircuit(p, glow, x0, y0, sgn, len, t, seed) {
+  // circuito vis: ramifica p/ FORA com cotovelos retos e nós nas pontas
+  var x = x0, y = y0;
+  var steps = [[sgn*5,0],[0,-4],[sgn*4,0],[0,3],[sgn*4,0]];
+  steps.forEach(function (st, i) {
+    var nx = x + st[0]*(len/17), ny = y + st[1];
+    p.line(x, y, nx, ny, 'U', 3, 1.15);
+    x = nx; y = ny;
+    if (i === 1 || i === 3) { // ramo secundário p/ cima/baixo
+      var by = y + (i === 1 ? -5 : 5);
+      p.line(x, y, x, by, 'U', 3, 1.1);
+      p.line(x, by, x + sgn*3, by, 'U', 3, 1.1);
+      elNode(p, glow, x + sgn*3, by, 'U');
+    }
+    if (i === 2) elNode(p, glow, x, y, 'D');
+  });
+  elNode(p, glow, x, y, 'U');
+  if (glow) glow.set(x0 + sgn*3, y0, 'D', 6, 0.5 + 0.3*Math.sin(t*5+seed));
+}
+function elFlameWing(p, glow, cx, cy, sgn, t, big) { // asa de fênix em línguas de fogo
+  var rows = big ? 5 : 4;
+  for (var row = 0; row < rows; row++) {
+    var len = (big?19:15) - row*2;
+    for (var i = 0; i < len; i++) {
+      var k = i/len;
+      var x = cx + sgn*(6+i);
+      var y = cy - 6 + row*4 + Math.round(Math.sin(k*Math.PI)*(big?-7:-5)
+              + k*row*2.2 + Math.sin(t*9 + i*0.8 + row*1.7)*(k>0.6?1:0));
+      var mat = k > 0.78 ? 'Y' : 'E';
+      p.set(x, y, mat, k > 0.6 ? 5 : 4);
+      p.set(x, y+1, 'E', k > 0.5 ? 4 : 3);
+      p.set(x, y+2, 'E', 3);
+      if (row < rows-1) { p.set(x, y+3, 'E', 2); p.set(x, y+4, 'E', 1); }
+      if (i % 4 === 3 && glow) glow.set(x, y-1, 'Y', 6, 0.5);
+    }
+  }
+  p.ellipse(cx + sgn*7, cy-4, 4, 5, 'E', 3, {seed:431+sgn});
+}
+function drawElementBack(p, glow, o) {
+  var el = o.element, cx = o.cx, t = o.t;
+  var headCY = o.headCY, torsoTop = o.torsoTop, feetY = o.feetY;
+  if (el === 'classico') {
+    if (!o.addon3) return;
+    if (o.path === 'paladin') { // Addon 3 paladin: cruz se formando atrás
+      elCrossForming(p, glow, cx, headCY-19, feetY-5, torsoTop+4, 26, 1.8, t);
+      return; }
+    // Addon 3 clássico: manto grande atrás dos ombros (arc estrelas / conj brasas)
+    [-1,1].forEach(function (s) {
+      p.taper(cx + s*9, torsoTop-4, 4.5, cx + s*14, feetY-4, 6,
+              o.path === 'conj' ? 'S' : 'P', 2, {seed:433+s});
+      for (var i = 0; i < 5; i++) {
+        var x = cx + s*(10 + Math.floor(hash(i, s, 439)*5));
+        var y = torsoTop + 2 + i*6;
+        if (o.path === 'conj') glow.set(x, y, 'E', 6, 0.7);
+        else p.stamp(STAMP_STAR, x-2, y-2, { D:['D',6] });
+      }
+    });
+    return;
+  }
+  if (el === 'hollow') {
+    if (o.addon3) elAccretionRing(p, glow, cx, torsoTop+9, 23, 9, 7, t, false);
+    if (o.addon2) { elRibbon(p, glow, cx-11, torsoTop-2, 26, -1, t, 0, 'U');
+                    elRibbon(p, glow, cx+11, torsoTop-2, 22, 1, t, 2.2, 'U'); }
+  } else if (el === 'mort') {
+    if (o.addon2) [-1,1].forEach(function (s) { // tiras rasgadas do manto
+      for (var strip = 0; strip < 3; strip++) {
+        var x0 = cx + s*(9+strip*3), len = 20 - strip*4 + (strip%2)*3;
+        for (var i = 0; i < len; i++)
+          p.set(x0 + Math.round(Math.sin(i*0.4+strip)*1.2), torsoTop+i,
+                i > len-4 ? 'R' : 'X', i > len-4 ? 2 : 2);
+      }
+    });
+    if (o.addon3) [-1,1].forEach(function (s) { // braços de garra esqueléticos
+      var sx = cx + s*10, sy = torsoTop-2;
+      p.line(sx, sy, sx + s*9, sy-7, 'O', 3, 3);
+      p.line(sx + s*9, sy-7, sx + s*13, sy-1, 'O', 4, 2.4);
+      for (var f = 0; f < 3; f++)
+        p.line(sx + s*13, sy-1, sx + s*(17+f), sy-6+f*5, 'O', 4-f, 1.9);
+      p.set(sx + s*9, sy-7, 'R', 4);
+    });
+  } else if (el === 'san') {
+    if (o.addon2) for (var ri = 0; ri < 7; ri++) { // raios radiantes atrás
+      var a = Math.PI*(0.08 + ri/6*0.84);
+      var x1 = cx + Math.cos(a)*13, y1 = torsoTop+6 - Math.sin(a)*13;
+      var x2 = cx + Math.cos(a)*(19+(ri%2)*4), y2 = torsoTop+6 - Math.sin(a)*(19+(ri%2)*4);
+      p.line(x1, y1, x2, y2, 'G', ri%2?4:5, 2.4);
+      p.line(x1, y1, x2, y2, 'Y', 5, 1.1);
+      glow.set(x2, y2, 'Y', 6, 0.55);
+    }
+    if (o.addon3) elCrossForming(p, glow, cx, headCY-19, feetY-5,
+                                 torsoTop+4, 26, 1.8, t);
+  } else if (el === 'flam') {
+    if (o.addon3) { elFlameWing(p, glow, cx, torsoTop+2, -1, t, true);
+                    elFlameWing(p, glow, cx, torsoTop+2, 1, t, true); }
+    if (o.addon2) { // cauda da serpente atrás das pernas
+      for (var i2 = 0; i2 < 14; i2++) {
+        var x = cx - 12 + i2*1.7, y = feetY-6 + Math.round(Math.sin(i2*0.7+t*4)*2);
+        p.set(x, y, 'E', 4); p.set(x, y+1, 'E', 2);
+      }
+    }
+  } else if (el === 'frigo') {
+    if (o.addon2) [-1,1].forEach(function (s) {
+      elShard(p, glow, cx + s*12, torsoTop+12, 15, s*4, 'I', 'I');
+      elShard(p, glow, cx + s*15, torsoTop+16, 10, s*5, 'I', null);
+      elShard(p, glow, cx + s*9, torsoTop+8, 9, s*2, 'I', null);
+    });
+    if (o.addon3) [-1,1].forEach(function (s) {
+      elShard(p, glow, cx + s*17, feetY-2, 13, s*3, 'I', 'I');
+      elShard(p, glow, cx + s*13, feetY-2, 8, s*2, 'I', null);
+    });
+  } else if (el === 'tera') {
+    if (o.addon3) [-1,1].forEach(function (s) { // galhos da árvore atrás
+      var bx = cx + s*8, by = torsoTop+4;
+      p.line(bx, by, bx + s*9, by-13, 'W', 2, 2.6);
+      p.line(bx + s*5, by-7, bx + s*12, by-16, 'W', 3, 1.8);
+      p.line(bx + s*9, by-13, bx + s*15, by-11, 'W', 2, 1.5);
+      elLeaf(p, bx + s*12, by-16, s, true);
+      elLeaf(p, bx + s*15, by-11, s, false);
+      elLeaf(p, bx + s*9, by-14, -s, false);
+    });
+    if (o.addon2) [-1,1].forEach(function (s) { // raízes descendo pelas laterais
+      for (var i3 = 0; i3 < 24; i3++) {
+        var x3 = cx + s*(12 - Math.round(i3*0.12)) +
+                 Math.round(Math.sin(i3*0.55+s)*1.4);
+        p.set(x3, torsoTop+4+i3, 'W', i3%4===3?4:2);
+        if (i3 % 7 === 3) elLeaf(p, x3, torsoTop+4+i3, s, false);
+      }
+    });
+  } else if (el === 'vis') {
+    if (o.addon3) { // constelação: nós ligados em anel irregular atrás
+      var nodes = [];
+      for (var ni = 0; ni < 9; ni++) {
+        var na = ni/9*Math.PI*2 + 0.35;
+        var nr = 19 + (hash(ni, 5, 443)-0.5)*5;
+        nodes.push([cx + Math.cos(na)*nr, torsoTop+7 + Math.sin(na)*nr*0.82]);
+      }
+      for (var nj = 0; nj < nodes.length; nj++) {
+        var A = nodes[nj], B = nodes[(nj+1)%nodes.length];
+        p.line(A[0], A[1], B[0], B[1], 'U', 3, 1.1);
+        if (nj % 3 === 0) p.line(A[0], A[1], cx, torsoTop+7, 'U', 2, 0.9);
+      }
+      nodes.forEach(function (nd, i) { elNode(p, glow, nd[0], nd[1], i%2?'U':'D'); });
+    }
+  }
+}
+function drawElementFront(p, glow, o) {
+  var el = o.element, cx = o.cx, t = o.t, back = o.back, side = o.side;
+  var headCY = o.headCY, torsoTop = o.torsoTop, feetY = o.feetY, shHalf = o.shHalf;
+  var ex = cx + (side ? 3 : 0); // emblema desloca p/ frente no perfil
+  var robe = o.path !== 'paladin';
+  if (o.sex === 'f' && robe && !back) { // cintura marcada + barra em pontas
+    for (var wx = -shHalf+1; wx <= shHalf-1; wx++)
+      elPatch(p, cx+wx, torsoTop+12, 'D', Math.abs(wx)%3 ? 3 : 5);
+    for (var hx3 = -11; hx3 <= 11; hx3 += 4) {
+      p.set(cx+hx3, feetY, 'P', 2); p.set(cx+hx3, feetY+1, 'D', 4);
+    }
+  }
+  // ---- base do elemento (sempre): padrão no manto/túnica + emblema + ombros
+  if (el === 'hollow') {
+    // manchas de vazio comendo a barra + fitas roxas curtas nos ombros
+    for (var hx = -11; hx <= 11; hx += 2) {
+      var depth = 2 + Math.floor(hash(hx, 9, 449)*5);
+      for (var hy = 0; hy < depth; hy++)
+        elPatch(p, cx+hx+(hy%2), feetY-2-hy, hy<2?'X':'U', hy<2?0:1);
+    }
+    elRibbon(p, glow, cx-shHalf-1, torsoTop+2, 13, -1, t, 1.1, 'U');
+    elRibbon(p, glow, cx+shHalf+1, torsoTop+2, 11, 1, t, 3.4, 'U');
+    elHollowCore(p, glow, ex, torsoTop+9, o.addon3 ? 6.5 : 5, t);
+    if (o.addon3) elAccretionRing(p, glow, cx, torsoTop+9, 23, 9, 7, t, true);
+    if (o.addon2) elDebris(p, glow, cx, torsoTop+8, t, 9, 17, 11);
+    else elDebris(p, glow, cx, torsoTop+8, t, 4, 15, 9);
+    if (o.addon1) { // coroa de acreção: fragmentos inclinados sobre a cabeça
+      elAccretionRing(p, glow, cx, headCY-10, 13, 4, 4, t*1.4, false);
+      elDebris(p, glow, cx, headCY-10, t*1.3, 6, 14, 5);
+    }
+  } else if (el === 'mort') {
+    // cinza sobre o manto (preto/cinza) + sigilo de sangue no peito/costas
+    for (var mx = -11; mx <= 11; mx++) for (var my = 0; my < 24; my++) {
+      var h = hash(mx, my, 457);
+      if (h > 0.80) elPatch(p, cx+mx, torsoTop+3+my, 'M', h > 0.93 ? 4 : 2);
+      else if (h < 0.10) elPatch(p, cx+mx, torsoTop+3+my, 'X', 1);
+    }
+    elSigil(p, glow, ex, torsoTop+10, back ? 8 : 6, t);
+    [-1,1].forEach(function (s) { // ombreira de garra óssea
+      for (var ci = 0; ci < 3; ci++)
+        p.line(cx + s*(shHalf-2), torsoTop+3+ci*2,
+               cx + s*(shHalf+2+ci), torsoTop-1+ci*3, 'O', 3-(ci>1?1:0), 1.6);
+      p.set(cx + s*(shHalf-1), torsoTop+1, 'R', 4);
+    });
+    if (o.addon1) [-1,1].forEach(function (s) { // chifres de cinza curvados
+      for (var hi = 0; hi < 9; hi++) {
+        var x = cx + s*(5 + Math.round(hi*0.95));
+        var y = headCY-7 - Math.round(Math.sin(hi/9*Math.PI)*4) + Math.round(hi*0.35);
+        p.set(x, y, 'M', hi > 6 ? 5 : 3); p.set(x, y+1, 'M', 2);
+        if (hi < 4) p.set(x, y+2, 'X', 2);
+      }
+      p.set(cx + s*5, headCY-6, 'R', 4);
+    });
+    if (o.addon2) { // sangue escorrendo do sigilo até a barra
+      [-5,-1,3,6].forEach(function (dx, i) {
+        var len = 12 + (i%3)*4;
+        for (var j = 0; j < len; j++)
+          elPatch(p, cx+dx+Math.round(Math.sin(j*0.5+i)*0.8), torsoTop+15+j,
+                  'R', j===len-1?4:2);
+      });
+      [-1,1].forEach(function (sg) { // tiras rasgadas laterais
+        for (var strip = 0; strip < 2; strip++)
+          for (var i2 = 0; i2 < 16-strip*4; i2++)
+            p.set(cx + sg*(shHalf+2+strip*2) + Math.round(Math.sin(i2*0.45+strip)*1.1),
+                  torsoTop+6+i2, i2>11?'R':'X', 2);
+      });
+    }
+    if (o.addon3) { // costelas ósseas sobre o peito + sigilo maior ecoando
+      for (var rb = 0; rb < 3; rb++) [-1,1].forEach(function (s) {
+        for (var i = 0; i < 7; i++)
+          p.set(cx + s*(2+i), torsoTop+16+rb*3+Math.round(Math.sin(i*0.6)*1.2),
+                'O', i<2?4:3);
+      });
+      glow.set(cx, torsoTop+10, 'R', 6, 0.7);
+    }
+  } else if (el === 'san') {
+    // trim branco/dourado + cruz pequena se formando no peito/costas
+    for (var sx2 = -shHalf; sx2 <= shHalf; sx2++) {
+      elPatch(p, cx+sx2, torsoTop+1, 'A', 5);
+      if (robe) elPatch(p, cx+sx2, feetY-3, 'G', Math.abs(sx2)%3?4:5);
+    }
+    elCrossForming(p, glow, ex, torsoTop+3, torsoTop+17, torsoTop+8,
+                   back ? 8 : 6, 0.8, t);
+    [-1,1].forEach(function (s) { // ombreira dourada em camadas
+      p.ellipse(cx + s*(shHalf), torsoTop+2, 4.6, 3.4, 'G', s<0?5:3, {seed:461+s});
+      p.set(cx + s*shHalf, torsoTop, 'Y', 6);
+    });
+    if (o.addon1) { // diadema: cruz frontal + segmentos de halo
+      elCrossForming(p, glow, cx, headCY-13, headCY-4, headCY-10, 4, 0.55, t);
+      for (var hai = 0; hai < 20; hai++) {
+        if (hai % 5 === 3) continue;
+        var ha = hai/20*Math.PI*2;
+        glow.set(cx + Math.cos(ha)*9, headCY-11 + Math.sin(ha)*2.6, 'Y', 6, 0.75);
+      }
+    }
+    if (o.addon2 && !back) for (var sri = 0; sri < 8; sri++) {
+      var sa = sri*Math.PI/4 + t*0.4;
+      glow.set(ex + Math.cos(sa)*10, torsoTop+10 + Math.sin(sa)*10, 'Y', 6, 0.7);
+    }
+    if (o.addon3) { // ecos da travessa na frente
+      [-6, 6].forEach(function (dy) {
+        for (var exx = -12; exx <= 12; exx += 3)
+          glow.set(cx+exx, torsoTop+4+dy+Math.round(Math.sin(exx*0.4+t)*1),
+                   'Y', 6, 0.4);
+      });
+    }
+  } else if (el === 'flam') {
+    // barra chamuscada + brasas subindo pelo manto
+    for (var fx = -11; fx <= 11; fx++) {
+      var fd = 1 + Math.floor(hash(fx, 4, 463)*4);
+      for (var fy = 0; fy < fd; fy++)
+        elPatch(p, cx+fx, feetY-2-fy, fy===fd-1?'E':'X', fy===fd-1?4:1);
+      if (hash(fx, 6, 467) > 0.72)
+        glow.set(cx+fx, feetY-6-Math.floor(hash(fx,7,469)*8), 'E', 6, 0.75);
+    }
+    [-1,1].forEach(function (s) { // ombros de chama
+      for (var i = 0; i < 7; i++) {
+        var fh = 4 + Math.round(Math.sin(t*11+i*1.4+s)*2) - Math.abs(i-3);
+        for (var j = 0; j < fh; j++)
+          glow.set(cx + s*(shHalf-1)-3+i, torsoTop+1-j, j>fh-2?'Y':'E', 6, 0.8);
+      }
+    });
+    if (!back) { // língua de chama no peito (base flam)
+      for (var fj2 = 0; fj2 < 9; fj2++) {
+        var fw = fj2 < 3 ? 2 : (fj2 < 6 ? 1 : 0);
+        for (var fd2 = -fw; fd2 <= fw; fd2++)
+          p.set(ex+fd2+Math.round(Math.sin(fj2*0.8+t*6)*0.8), torsoTop+13-fj2,
+                fj2 > 6 ? 'Y' : 'E', fd2 === 0 ? 5 : 3);
+      }
+      glow.set(ex, torsoTop+4, 'Y', 6, 0.7);
+    }
+    if (o.addon2) { // serpente de chama enrolada no torso, cabeça no ombro
+      for (var si = 0; si <= 30; si++) {
+        var k = si/30, yy = torsoTop+20 - k*19;
+        var xx = cx + Math.sin(k*Math.PI*2.6 + t*2.2)*(shHalf+2.5);
+        var thick = k > 0.92 ? 1 : 2;
+        for (var d = -thick; d <= thick; d++) {
+          p.set(xx+d, yy, k>0.85?'Y':'E', d===0?5:3);
+          p.set(xx+d, yy+1, 'E', 2);
+        }
+        if (si % 4 === 0) glow.set(xx, yy-2, 'Y', 6, 0.6);
+      }
+      var hx2 = cx + shHalf + 2;
+      p.line(cx + Math.sin(Math.PI*2.6 + t*2.2)*(shHalf+2.5), torsoTop+1,
+             hx2, torsoTop-2, 'E', 4, 3); // pescoço até o ombro
+      p.ellipse(hx2+2, torsoTop-3, 3.6, 2.8, 'E', 4, {seed:471}); // cabeça
+      p.set(hx2+3, torsoTop-4, 'X', 0);                            // olho
+      p.set(hx2+6, torsoTop-2, 'R', 5); p.set(hx2+7, torsoTop-3, 'R', 5); // língua
+      p.set(hx2, torsoTop-6, 'Y', 6); p.set(hx2+2, torsoTop-7, 'Y', 5); // crista
+      glow.set(hx2+2, torsoTop-5, 'Y', 6, 0.8);
+    } else { // brasas orbitando (base)
+      for (var bi = 0; bi < 5; bi++) {
+        var ba = t*1.8 + bi*1.256;
+        glow.set(cx + Math.cos(ba)*15, torsoTop+9 + Math.sin(ba)*9, 'E', 6, 0.7);
+      }
+    }
+    if (o.addon1) { // crista de fênix: penas de fogo p/ trás da cabeça
+      for (var pi = -3; pi <= 3; pi++) {
+        var plen = 11 - Math.abs(pi)*2;
+        for (var pj = 0; pj < plen; pj++) {
+          var px = cx + pi*2 + Math.round(pj*0.28*Math.sign(pi||1));
+          p.set(px, headCY-7-pj, pj>plen-3?'Y':'E', pj>plen-3?6:4);
+          if (pj < plen-3) p.set(px+1, headCY-7-pj, 'E', 2);
+        }
+      }
+    }
+    if (o.addon3) glow.set(cx, torsoTop+8, 'Y', 6, 0.85); // coração de brasa
+  } else if (el === 'frigo') {
+    // geada na barra + cristais nos ombros/mangas
+    for (var ix = -11; ix <= 11; ix++) {
+      var id2 = 1 + Math.floor(hash(ix, 8, 479)*4);
+      for (var iy = 0; iy < id2; iy++)
+        elPatch(p, cx+ix, feetY-2-iy, 'I', iy===id2-1?6:4);
+    }
+    [-1,1].forEach(function (s) {
+      elShard(p, glow, cx + s*(shHalf+1), torsoTop+3, 9, s*3, 'I', 'I');
+      elShard(p, glow, cx + s*(shHalf-2), torsoTop+2, 6, s*1, 'I', null);
+      elShard(p, glow, cx + s*(shHalf+3), torsoTop+14, 5, s*2, 'I', null);
+    });
+    elShard(p, glow, ex, torsoTop+13, 7, 0, 'I', 'I'); // cristal no peito
+    if (o.addon1) { // coroa de cristais facetados
+      [[-6,7,-3],[-3,11,-1],[0,13,0],[3,10,2],[6,7,3]].forEach(function (c) {
+        elShard(p, glow, cx+c[0], headCY-6, c[1], c[2], 'I', 'I');
+      });
+    }
+    if (o.addon3) { // placas de gelo sobre o torso
+      for (var py = 0; py < 4; py++) for (var px2 = -1; px2 <= 1; px2++) {
+        var pcx = cx + px2*7, pcy = torsoTop+5+py*5;
+        p.poly([[pcx-3,pcy],[pcx,pcy-2],[pcx+3,pcy],[pcx+1,pcy+2],[pcx-2,pcy+2]],
+               'I', function (x, y) { return x < pcx ? 4 : 2; });
+        p.set(pcx-1, pcy-1, 'A', 6);
+      }
+    }
+  } else if (el === 'tera') {
+    // cipó cruzando o torso com folhas + raízes na barra + placa de pedra
+    for (var vi = 0; vi <= 22; vi++) {
+      var vk = vi/22;
+      var vx = cx - shHalf + vk*shHalf*2;
+      var vy = torsoTop+3 + vk*15 + Math.sin(vk*Math.PI*2.2)*2;
+      p.set(vx, vy, 'N', 4); p.set(vx, vy+1, 'N', 2); p.set(vx, vy+2, 'W', 2);
+      if (vi % 4 === 2) elLeaf(p, vx, vy-1, vi%8<4?1:-1, true);
+    }
+    for (var rx2 = -11; rx2 <= 11; rx2 += 3) { // raízes agarrando a barra
+      var rlen = 3 + Math.floor(hash(rx2, 3, 487)*4);
+      for (var rj = 0; rj < rlen; rj++)
+        p.set(cx+rx2+Math.round(Math.sin(rj*0.9+rx2)*1.2), feetY-1-rj, 'W', 2);
+      if (hash(rx2, 5, 491) > 0.5) elLeaf(p, cx+rx2, feetY-3-rlen, rx2<0?-1:1, false);
+    }
+    [-1,1].forEach(function (s) { // ombreira de pedra com veio verde
+      p.poly([[cx+s*(shHalf-3),torsoTop],[cx+s*(shHalf+3),torsoTop-2],
+              [cx+s*(shHalf+4),torsoTop+4],[cx+s*(shHalf-1),torsoTop+6]],
+             'M', function (x) { return (x-cx)*s < 0 ? 4 : 2; });
+      p.line(cx+s*(shHalf-1), torsoTop+1, cx+s*(shHalf+3), torsoTop+4, 'N', 4, 1.1);
+      elLeaf(p, cx+s*(shHalf+2), torsoTop-2, s, false);
+    });
+    if (o.addon1) [-1,1].forEach(function (s) { // galhos com folhas (chifres vivos)
+      p.line(cx+s*4, headCY-6, cx+s*10, headCY-13, 'W', 2, 2.2);
+      p.line(cx+s*7, headCY-10, cx+s*13, headCY-12, 'W', 3, 1.5);
+      p.line(cx+s*10, headCY-13, cx+s*12, headCY-17, 'W', 2, 1.4);
+      elLeaf(p, cx+s*13, headCY-12, s, true);
+      elLeaf(p, cx+s*12, headCY-17, s, false);
+      elLeaf(p, cx+s*7, headCY-11, -s, false);
+    });
+    if (o.addon2) [-1,1].forEach(function (sg) { // raízes subindo o manto
+      for (var i3 = 0; i3 < 26; i3++) {
+        var x3 = cx + sg*(11 - Math.round(i3*0.16)) +
+                 Math.round(Math.sin(i3*0.6+sg)*1.3);
+        p.set(x3, feetY-2-i3, 'W', i3%4===3?4:2);
+        p.set(x3+sg, feetY-2-i3, 'N', 2);
+        if (i3 % 8 === 4) elLeaf(p, x3, feetY-2-i3, sg, false);
+      }
+    });
+    if (o.addon3) { // placas de pedra no peito + flores
+      [[-6,6],[5,9],[-3,14],[6,17]].forEach(function (pl) {
+        p.poly([[cx+pl[0]-3,torsoTop+pl[1]],[cx+pl[0],torsoTop+pl[1]-3],
+                [cx+pl[0]+4,torsoTop+pl[1]],[cx+pl[0]+1,torsoTop+pl[1]+3],
+                [cx+pl[0]-2,torsoTop+pl[1]+3]], 'M',
+               function (x) { return x < cx+pl[0] ? 4 : 2; });
+        p.set(cx+pl[0], torsoTop+pl[1], 'N', 5);
+      });
+      [[-9,4],[9,6],[0,20]].forEach(function (fl) { // florzinha
+        p.set(cx+fl[0], torsoTop+fl[1], 'Y', 6);
+        p.set(cx+fl[0]-1, torsoTop+fl[1], 'A', 5); p.set(cx+fl[0]+1, torsoTop+fl[1], 'A', 5);
+        p.set(cx+fl[0], torsoTop+fl[1]-1, 'A', 5); p.set(cx+fl[0], torsoTop+fl[1]+1, 'A', 4);
+      });
+    }
+  } else if (el === 'vis') {
+    // circuito no peito ramificando p/ ombros e mangas (p/ FORA)
+    elNode(p, glow, ex, torsoTop+9, 'D');
+    elCircuit(p, glow, ex, torsoTop+9, -1, o.addon2 ? 26 : 13, t, 1);
+    elCircuit(p, glow, ex, torsoTop+9, 1, o.addon2 ? 26 : 13, t, 4);
+    elCircuit(p, glow, ex, torsoTop+14, -1, 13, t, 7);
+    elCircuit(p, glow, ex, torsoTop+14, 1, 13, t, 9);
+    for (var vy2 = torsoTop+3; vy2 < torsoTop+20; vy2 += 2) // linha central
+      elPatch(p, cx, vy2, 'U', 4);
+    if (o.addon1) { // coroa de nós ligados
+      var crown = [[-9,-8],[-5,-12],[0,-14],[5,-12],[9,-8]];
+      for (var ci2 = 0; ci2 < crown.length-1; ci2++)
+        p.line(cx+crown[ci2][0], headCY+crown[ci2][1],
+               cx+crown[ci2+1][0], headCY+crown[ci2+1][1], 'U', 3, 1.2);
+      crown.forEach(function (nd, i) {
+        elNode(p, glow, cx+nd[0], headCY+nd[1], i===2?'D':'U'); });
+    }
+    if (o.addon3) { // nós frontais da constelação ligados ao peito
+      [[-16,-4],[16,-4],[-18,12],[18,12]].forEach(function (nd) {
+        p.line(ex, torsoTop+9, cx+nd[0], torsoTop+nd[1], 'U', 2, 1);
+        elNode(p, glow, cx+nd[0], torsoTop+nd[1], 'U');
+      });
+    }
+  } else if (el === 'classico' && o.addon3) {
+    // Addon 3 clássico frontal: ombreiras grandes + emblema ampliado
+    [-1,1].forEach(function (s) {
+      p.ellipse(cx + s*shHalf, torsoTop+2, 5.4, 4, 'P', s<0?5:3, {seed:499+s});
+      p.set(cx + s*shHalf, torsoTop, 'D', 6);
+      p.set(cx + s*(shHalf+3), torsoTop+3, 'D', 5);
+    });
+    if (o.path === 'paladin') { glow.set(cx, torsoTop+9, 'Y', 6, 0.8); }
+    else if (o.path === 'conj') {
+      elSigil(p, glow, ex, torsoTop+10, 5, t); // selo de ignição no peito
+    } else {
+      p.stamp(STAMP_RUNE, ex-2, torsoTop+6, { D:['D',6] });
+      glow.set(ex, torsoTop+8, 'D', 6, 0.7);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- personagem
 function robeLike0(pth) { return pth === 'arc' || pth === 'conj'; }
 function rasterize(o) {
@@ -8054,6 +8753,10 @@ function rasterize(o) {
   var extras = o.extras || [];
   var has = function (e) { return extras.indexOf(e) >= 0; };
   var mastery = o.mastery || 'shield';
+  var element = ELEMENT_SKINS[o.element] ? o.element
+    : (ELEMENT_SKINS[o.outfit] ? o.outfit : 'classico');
+  if (path === 'knight') element = 'classico'; // board do Knight intacta
+  var sex = o.sex === 'f' ? 'f' : 'm';
   var weapon = o.weapon || (path === 'paladin' ? 'bow' : 'sword');
 
   var buf = makeBuf(), glowBuf = makeBuf();
@@ -8124,6 +8827,10 @@ function rasterize(o) {
     }
   }
 
+  // forma grande do elemento/Addon 3 atrás do corpo (asas, cruz, anel...)
+  drawElementBack(p, glow, { path:path, element:element, cx:cx, t:t,
+    headCY:headCY, torsoTop:torsoTop, feetY:feetY,
+    addon1:!!o.addon1, addon2:!!o.addon2, addon3:!!o.addon3 });
   // capa (atrás; de costas cobre o torso inteiro)
   var capeMat = has('torncape') ? 'S'
     : (path === 'knight' || path === 'paladin') ? 'P' : 'S';
@@ -8430,7 +9137,7 @@ function rasterize(o) {
     p.rect(cx-6, headCY-8, cx+6, headCY-7, 'D', 4);
     p.stamp(STAMP_STAR, cx-4, headCY-15, { D:['D',6] });
     p.stamp(STAMP_STAR, cx+2, headCY-11, { D:['D',5] });
-    drawHair(p, cx, headCY+1, headRX, false, back);
+    drawHair(p, cx, headCY+1, headRX, sex === 'f', back);
     if (!back) drawFace(p, cx, headCY, side, o.emote);
   } else if (hood) {
     // capuz rúnico: massa externa, abertura do rosto, orla com runas, ponta atrás
@@ -8445,6 +9152,14 @@ function rasterize(o) {
       p.taper(cx, headCY+3, headRX-2, cx, headCY+7.2, 2.4, 'K', 3, {seed:233});
       drawHair(p, cx, headCY-1, headRX-1, false, false);
       drawFace(p, cx, headCY, side, o.emote);
+      if (sex === 'f') [-1,1].forEach(function (sg) { // mechas longas do capuz
+        for (var hi = 0; hi < 13; hi++) {
+          var hx = cx + sg*(headRX+1) + Math.round(Math.sin(hi*0.65+sg)*0.9);
+          p.set(hx, headCY+2+hi, 'H', sg<0?4:2);
+          p.set(hx-sg, headCY+2+hi, 'H', sg<0?3:1);
+          if (hi % 4 === 3) p.set(hx, headCY+2+hi, 'D', 5); // conta na mecha
+        }
+      });
       // orla do capuz (Detail) + runinhas
       for (var ai = 0; ai <= 14; ai++) {
         var ang = Math.PI*(0.95 + ai/14*1.1);
@@ -8470,7 +9185,27 @@ function rasterize(o) {
     }
   } else if (path === 'conj') {
     // chapéu largo + barba longa
-    if (!back) {
+    if (!back && sex === 'f') {
+      // conjuradora: sem barba, cabelo longo sob o chapéu sobre o peito
+      [-1,1].forEach(function (sg) {
+        for (var hi2 = 0; hi2 < 17; hi2++) {
+          var hx2 = cx + sg*(headRX) + Math.round(Math.sin(hi2*0.6+sg*2)*1.1);
+          p.set(hx2, headCY+1+hi2, 'H', sg<0?4:2);
+          p.set(hx2-sg, headCY+1+hi2, 'H', sg<0?3:1);
+          if (hi2 % 5 === 4) p.set(hx2, headCY+1+hi2, 'D', 5);
+        }
+      });
+      p.ellipse(cx, headCY, headRX-0.6, 5.6, 'K', 3, {seed:257});
+      if (has('mask')) {
+        p.ellipse(cx, headCY, headRX-0.4, 6.2, 'O', 4, {seed:263});
+        p.rect(cx-4, headCY-1, cx-2, headCY, 'X', 0);
+        p.rect(cx+2, headCY-1, cx+4, headCY, 'X', 0);
+        glow.set(cx-3, headCY-1, 'E', 6, 0.85);
+        glow.set(cx+3, headCY-1, 'E', 6, 0.85);
+        p.rect(cx-1, headCY+4, cx+1, headCY+4, 'X', 1);
+        p.set(cx, headCY-5, 'R', 4);
+      } else drawFace(p, cx, headCY, side, o.emote);
+    } else if (!back) {
       // barba primeiro (atrás do rosto, sobre o peito)
       p.taper(cx+(side?2:0), headCY+2, 5.6, cx+sway*0.4+(side?2:0), torsoTop+13, 1.2, 'B', 3,
               {belly:1.6, seed:251});
@@ -8587,6 +9322,16 @@ function rasterize(o) {
     p.rect(cx-headRX, headCY-6, cx+headRX, headCY-5, 'G',
            function (x) { return x < cx ? 5 : 4; });
     p.set(cx, headCY-5, 'Y', 6); p.set(cx, headCY-4, 'D', 6);
+    if (sex === 'f') { // trança sobre o ombro + gema no diadema
+      for (var bi2 = 0; bi2 < 12; bi2++) {
+        var bx4 = cx + headRX + 1 + Math.round(Math.sin(bi2*0.9)*1.3);
+        p.set(bx4, headCY+3+bi2, 'H', bi2%2?4:2);
+        p.set(bx4+1, headCY+3+bi2, 'H', bi2%2?2:4);
+      }
+      p.set(cx + headRX + 1, headCY+16, 'G', 6); // presilha
+      p.set(cx, headCY-4, 'D', 6); p.set(cx-1, headCY-5, 'D', 5);
+      p.set(cx+1, headCY-5, 'D', 5);
+    }
     if (o.addon1) { // asinhas do diadema
       [-1,1].forEach(function (s) {
         for (var wi = 0; wi < 5; wi++) {
@@ -8605,6 +9350,11 @@ function rasterize(o) {
     }
   }
 
+  // overlay frontal do elemento (emblema, padrão do manto, addons 1/2/3)
+  drawElementFront(p, glow, { path:path, element:element, cx:cx, t:t,
+    back:back, side:side, headCY:headCY, torsoTop:torsoTop, feetY:feetY,
+    shHalf:shHalf, sex:sex,
+    addon1:!!o.addon1, addon2:!!o.addon2, addon3:!!o.addon3 });
   // ================================================================ equipamento frontal
   var idleAngle = side ? -0.72 : -0.58;         // arma apontando p/ cima-fora
   var swingAngle = -2.5 + swing*3.6;
@@ -8699,7 +9449,7 @@ function rasterize(o) {
   }
 
   // textura geral (tecido, pele, pelo, couro) — metal fica limpo c/ facetas
-  p.texture(path === 'knight' ? ['S','H','L'] : ['P','S','H','B','F','L','K'],
+  p.texture(path === 'knight' ? ['S','H','L'] : ['P','S','H','B','F','L','K','U','N'],
             path === 'knight' ? 0.05 : 0.075, 331);
 
   // oeste = espelho do leste (como nos sprites clássicos)
@@ -8783,6 +9533,7 @@ function drawPixelChar(ctx, o) {
 }
 drawPixelChar.rasterize = rasterize;
 drawPixelChar.DEFAULTS = DEFAULTS;
+drawPixelChar.ELEMENT_SKINS = ELEMENT_SKINS;
 drawPixelChar.GRID = { width: W, height: H, anchorX: AX, anchorY: AY };
 
 global.drawPixelChar = drawPixelChar;
@@ -8876,6 +9627,7 @@ function drawPaladin(c,sx,sy,castK){ // substituído pelo renderer pixel quando 
   if(typeof drawPixelChar==='function'){ const pst=activeOutfit('paladin');
     drawPixelChar(ctx,{path:'paladin',dir:c.dir,
     x:sx+16,y:sy+30,scale:1,colors:pst.colors,outfit:pst.outfit,
+    element:pst.element||'classico',
     sex:pst.sex==='f'?'f':'m',
     addon1:pst.addon1,addon2:pst.addon2,addon3:!!pst.addon3,
     extras:pst.extras||[],walkPhase:c.walkPhase,moving:c.moving,
@@ -8884,8 +9636,10 @@ function drawPaladin(c,sx,sy,castK){ // substituído pelo renderer pixel quando 
   ctx.fillStyle='#b8860b'; ctx.fillRect(sx+8,sy+6,16,5); ctx.restore(); }
 // outfits paladin + extras
 OUTFITS.paladin=[{id:'paladino',name:'Paladin'},{id:'cruzado',name:'Cruzado'},
-  {id:'arqueiro',name:'Arqueiro Real'}];
-OUTFIT_DEFAULTS.paladin={outfit:'paladino',addon1:false,addon2:false,extras:[],
+  {id:'arqueiro',name:'Arqueiro Real'},
+  {id:'san',name:'Paladin San',element:'san'}];
+OUTFIT_DEFAULTS.paladin={outfit:'paladino',sex:'m',element:'classico',
+  addon1:false,addon2:false,addon3:false,extras:[],
   colors:{head:'#3a2a16',primary:'#e8dcc0',secondary:'#b8860b',detail:'#ffe97a'}};
 const EXTRA_ADDONS={knight:[], // board do Knight: sem extras (addons 1/2/3 são o visual)
   arc:[['pointyhat','Chapéu pontudo'],['orbs','Orbes orbitando'],['starcloak','Manto estrelado']],
@@ -9166,6 +9920,11 @@ canvas.addEventListener('pointerdown',e=>{
   for(const r of ONLINE.remotes.values()){
     if(onlineIsPlayer(r.id)&&Math.abs(Math.round(r.px)-tx)<=0&&
        Math.abs(Math.round(r.py)-ty)<=1&&cheb({x:Math.round(r.px),y:Math.round(r.py)},player)<=7){
+      // clique trava o jogador (PK dos dois = spells/auto acertam nele)
+      if(typeof playerProxy==='function'){ setLock(playerProxy(r));
+        player.path=[]; AUTO.ownPath=false;
+        addFloat(r.px,r.py-1.1,'Alvo: '+r.name+(r.pk?' ☠':''),'#ffd76b');
+        return; }
       if(pkAttackRemote(r)) return; } }
 });
 // --- tick/render hooks ---
@@ -9180,11 +9939,11 @@ function extTick(dt){
   // autopreservação FPS em degraus
   const ms=dt*1000;
   if(ms>0&&ms<250){ EXT.fpsEma=EXT.fpsEma*0.95+ms*0.05;
-    if(EXT.fpsEma>30){ EXT.fpsSlow++; EXT.fpsFast=0; }
-    else if(EXT.fpsEma<18){ EXT.fpsFast++; EXT.fpsSlow=0; }
-    if(EXT.fpsSlow>80&&EXT.fpsTier<2){ EXT.fpsTier++; EXT.fpsSlow=0;
+    if(EXT.fpsEma>24){ EXT.fpsSlow++; EXT.fpsFast=0; }
+    else if(EXT.fpsEma<16.5){ EXT.fpsFast++; EXT.fpsSlow=0; }
+    if(EXT.fpsSlow>35&&EXT.fpsTier<2){ EXT.fpsTier++; EXT.fpsSlow=0;
       setQuality(EXT.fpsTier===1?'medio':'baixo',false); extHud(); }
-    else if(EXT.fpsFast>360&&EXT.fpsTier>0){ EXT.fpsTier--; EXT.fpsFast=0;
+    else if(EXT.fpsFast>240&&EXT.fpsTier>0){ EXT.fpsTier--; EXT.fpsFast=0;
       setQuality(EXT.fpsTier===0?userQuality:'medio',false); extHud(); } }
   // host sincroniza mobs periodicamente (autoridade: menor join)
   const roster=onlineRoster();
@@ -9295,7 +10054,8 @@ onlineHandleMessage=function(text){
 function pixelOpts(c,sx,sy,castK,p){
   const st=activeOutfit(p);
   return {path:p,dir:c.dir,x:sx+16,y:sy+30,scale:1,colors:st.colors,
-    outfit:st.outfit,sex:st.sex==='f'?'f':'m',
+    outfit:st.outfit,element:st.element||'classico',
+    sex:st.sex==='f'?'f':'m',
     addon1:st.addon1,addon2:st.addon2,addon3:!!st.addon3,extras:st.extras||[],
     walkPhase:c.walkPhase,moving:c.moving,castK:castK||0,
     swing:Math.max(0,attackSwing()),weapon:KNIGHT.weapon,
@@ -9309,6 +10069,879 @@ drawMage=function(c,sx,sy,castK){
 drawKnight=function(c,sx,sy,castK){
   if(typeof drawPixelChar==='function') drawPixelChar(ctx,pixelOpts(c,sx,sy,castK,'knight'));
   else _drawKnightGeo(c,sx,sy,castK); };
+extHud();
+
+
+// ===== EXT2 2026-12-15 (parte 2): spells no PK, mobs sincronizados,
+// spells dos outros (toggle), épicas de vitrine. Não regredir skins/knight/STEAL.
+// Dano continua autoritativo por evento (pkhit/mobdmg/mobdead); animação
+// remota é só visual (origin 'other', sem dano duplicado).
+const EXT2={currentSpell:null,epicActive:null,charging:null,castSeq:0,pkSeq:0,pkSeen:new Set(),
+  pkHits:0,pkReceived:0,remoteCasts:0,remoteCastsSkipped:0,
+  hostId:null,snapSeq:0,lastSnapAt:-99,lastFullAt:-99,lastReqAt:-99,
+  snapAcc:0,fullAcc:0,forceFull:false,gotFull:false,snapFrom:null,
+  lastSeqByHost:{},proxies:new Map(),soundLog:[],epicLog:[]};
+window.__ext2=EXT2;
+EXT.otherSpells=prefs.otherSpells!==false;
+function setOtherSpells(on){
+  EXT.otherSpells=!!on; prefs.otherSpells=EXT.otherSpells; savePrefs();
+  extHud();
+  addFloat(player.px,player.py-1.1,
+    'Spells dos outros: '+(EXT.otherSpells?'ON':'OFF'),'#ffe9b8');
+  return EXT.otherSpells;
+}
+// --- som desenhado das épicas: carga crescente, silêncio breve, impacto+cauda
+function toneAt(delay,f0,f1,dur,type,vol){
+  if(!AC||!EXT.sound) return;
+  const t=AC.currentTime+Math.max(0,delay),o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(Math.max(20,f0),t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+dur);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.08,t+Math.min(0.08,dur*0.3));
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+0.03);
+}
+function noiseAt(delay,dur,vol,fc0,fc1){
+  if(!AC||!EXT.sound) return;
+  const t=AC.currentTime+Math.max(0,delay);
+  const len=Math.max(1,AC.sampleRate*dur|0);
+  const buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len*0.7);
+  const src=AC.createBufferSource(); src.buffer=buf;
+  const f=AC.createBiquadFilter(); f.type='lowpass';
+  f.frequency.setValueAtTime(fc0||900,t);
+  f.frequency.exponentialRampToValueAtTime(Math.max(40,fc1||fc0||900),t+dur);
+  const g=AC.createGain(); g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.12,t+Math.min(0.06,dur*0.25));
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  src.connect(f).connect(g).connect(AC.destination); src.start(t);
+}
+const EPIC_SOUND={
+  fire:{charge:[90,430,'sawtooth',0.05],impact:[150,38,'sawtooth',0.13],noise:[500,2400,0.16]},
+  earth:{charge:[58,165,'triangle',0.09],impact:[82,34,'sine',0.16],noise:[320,120,0.15]},
+  hollow:{charge:[240,42,'sine',0.11],impact:[58,24,'sine',0.17],noise:[900,90,0.10]},
+  mort:{charge:[110,233,'triangle',0.08],impact:[98,49,'triangle',0.14],noise:[700,180,0.11]},
+  energy:{charge:[280,1850,'sawtooth',0.045],impact:[1500,190,'sawtooth',0.09],noise:[5200,900,0.13]},
+  ice:{charge:[880,2480,'sine',0.05],impact:[1900,320,'sine',0.08],noise:[6000,1400,0.12]},
+  holy:{charge:[523,1046,'sine',0.06],impact:[784,784,'sine',0.09],noise:[2600,900,0.06]},
+  steel:{charge:[190,760,'square',0.035],impact:[96,36,'triangle',0.16],noise:[3400,500,0.15]},
+};
+function epicSfx(kind,phase,delay=0){
+  if(!EXT.sound) return false;
+  const p=EPIC_SOUND[kind]||EPIC_SOUND.energy;
+  EXT2.soundLog.push({kind,phase,at:gameTime,delay});
+  if(EXT2.soundLog.length>80) EXT2.soundLog.shift();
+  if(phase==='charge'){
+    toneAt(delay,p.charge[0],p.charge[1],0.46,p.charge[2],p.charge[3]);
+    toneAt(delay+0.1,p.charge[0]*1.5,p.charge[1]*1.5,0.36,'sine',p.charge[3]*0.6);
+    noiseAt(delay,0.46,0.035,p.noise[0]*0.4,p.noise[0]);
+  } else if(phase==='silence'){
+    ambientSilenceT=Math.max(ambientSilenceT,0.14); // respiro antes do clímax
+  } else { // impact: grave + ruído do elemento + cauda
+    toneAt(delay,p.impact[0],p.impact[1],0.55,p.impact[2],p.impact[3]);
+    toneAt(delay,52,30,0.7,'sine',0.14);
+    noiseAt(delay,0.5,p.noise[2],p.noise[0],p.noise[1]);
+    noiseAt(delay+0.18,0.65,p.noise[2]*0.45,p.noise[1],80);
+    if(kind==='holy'){ toneAt(delay,659,659,0.6,'sine',0.06);
+      toneAt(delay+0.07,1046,1046,0.7,'sine',0.06); }
+    if(kind==='mort') toneAt(delay,104,52,0.6,'triangle',0.09);
+    if(kind==='ice'||kind==='steel') toneAt(delay+0.05,2400,1700,0.3,'sine',0.04);
+  }
+  return true;
+}
+const EPIC_SPELLS={
+  masFlam:{kind:'fire',name:'Fênix'},
+  masTera:{kind:'earth',name:'Árvore World Bloom'},
+  masHollow:{kind:'hollow',name:'Colapso'},
+  masMort:{kind:'mort',name:'Sigilo'},
+  vis:{kind:'energy',name:'Storm Core'},
+  masFrigo:{kind:'ice',name:'Cristalização'},
+  pMas:{kind:'holy',name:'Chuva de Cruzes'},
+  kUlt:{kind:'steel',name:'Última Muralha'},
+};
+const EPIC_CHARGE=0.48;
+function epicAnticipation(id){
+  if(id==='pMas'||id==='kUlt') return 0;
+  const p=SPELLS[id]&&SPELLS[id].path;
+  return 0.26*(p==='arc'?1.45:0.62);
+}
+function epicChargeFx(x,y,kind){
+  const el=ELEMENTS[kind]||ELEMENTS.energy;
+  const n=(quality==='alto'?16:quality==='medio'?12:9)*(isOtherFx()?1.5:1);
+  for(let i=0;i<n;i++){
+    const a=i/n*Math.PI*2+Math.random()*0.4, d=2.0+Math.random()*0.7;
+    spawnParticle({mode:'converge',
+      x:x+Math.cos(a)*d,y:y-0.35+Math.sin(a)*d*0.72,
+      sx:x+Math.cos(a)*d,sy:y-0.35+Math.sin(a)*d*0.72,
+      mx:x+Math.cos(a+1.15)*d*0.55,my:y-0.35+Math.sin(a+1.15)*d*0.4,
+      tx:x,ty:y-0.35,t:-Math.random()*0.05,dur:EPIC_CHARGE,
+      color:el.parts[i%el.parts.length],shape:el.dust,
+      size:2.2+Math.random()*1.6,prio:2});
+  }
+  spawnLight(x,y,el.glow,1.7,EPIC_CHARGE+0.15);
+  addDynLight(x,y,ELEMENT_LIGHT[kind]||[255,230,190],3.6,0.9,EPIC_CHARGE+0.1,2);
+}
+function epicImpactFx(x,y,kind,spellId){
+  const el=ELEMENTS[kind]||ELEMENTS.energy;
+  burstParticles(x,y-0.3,el.parts,20,3.6,el.dust);
+  spawnFlash(el.glow,0.5,0.3);
+  spawnLight(x,y,el.glow,2.3,0.9);
+  addDynLight(x,y,ELEMENT_LIGHT[kind]||[255,230,190],4.6,1.05,0.9,2);
+  if(['fire','earth','mort','hollow'].includes(kind))
+    for(let i=0;i<4;i++){ const a=i/4*Math.PI*2+0.6;
+      spawnResidue(Math.round(x+Math.cos(a)*2),Math.round(y+Math.sin(a)*2),kind,0.25); }
+  if(kind==='holy') for(let i=0;i<5;i++){ const a=i/5*Math.PI*2;
+    spawnHex(x+Math.cos(a)*1.8,y+Math.sin(a)*1.5,{r:1.15,dur:1.05}); }
+  addHitStop(0.05); addShake(2.4,0.3); // contido; other não treme (guards)
+  EXT2.epicLog.push({spell:spellId,kind,at:gameTime,origin:effectOrigin});
+  if(EXT2.epicLog.length>40) EXT2.epicLog.shift();
+}
+// --- jogador remoto como alvo travável (proxy vivo sobre o estado da sala)
+function playerProxy(r){
+  if(!r) return null;
+  let p=EXT2.proxies.get(r.id);
+  if(p) return p;
+  p={isPlayerRemote:true,remoteId:r.id,kind:'player',size:1,emergeT:0,deathT:0,
+    get remote(){ return ONLINE.remotes.get(r.id)||r; },
+    get name(){ return this.remote.name||'Jogador'; },
+    get x(){ return Math.round(this.remote.px); },
+    get y(){ return Math.round(this.remote.py); },
+    get px(){ return this.remote.px; },
+    get py(){ return this.remote.py; },
+    get hp(){ return this.remote.hp??600; },
+    get maxHp(){ return this.remote.maxHp||600; },
+    get dir(){ return this.remote.dir; },
+    get pk(){ return !!this.remote.pk; },
+    get flashT(){ return this.remote.flashT||0; },
+    set flashT(v){ this.remote.flashT=v; },
+  };
+  EXT2.proxies.set(r.id,p);
+  return p;
+}
+function pkPlayers(){
+  const out=[];
+  if(!EXT.pk||ONLINE.spectator) return out;
+  for(const r of ONLINE.remotes.values())
+    if(r.pk&&onlineIsPlayer(r.id)&&(r.hp??600)>0) out.push(playerProxy(r));
+  return out;
+}
+function isPkTarget(t){
+  return !!(t&&t.isPlayerRemote&&EXT.pk&&t.pk&&t.hp>0&&onlineIsPlayer(t.remoteId));
+}
+function nearestTargetAny(range,needLos){
+  let target=null,best=1e9;
+  for(const r of [...aliveMobs(),...pkPlayers()]){
+    const d=cheb(r,player);
+    if(d<=range&&d<best&&(!needLos||!lineBlocked(player.x,player.y,r.x,r.y))){
+      best=d; target=r; }
+  }
+  return target;
+}
+const _validateLock=validateLock;
+validateLock=function(){
+  if(locked&&locked.isPlayerRemote){
+    const r=ONLINE.remotes.get(locked.remoteId);
+    if(!r||!onlineIsPlayer(r.id)||(r.hp??600)<=0){
+      locked=nearestTargetAny(7,false); updateTargetInfo();
+    }
+    return;
+  }
+  if(locked&&locked.hp<=0){
+    locked=nearestTargetAny(7,false); updateTargetInfo();
+  }
+};
+cycleTarget=function(){
+  const alive=[...aliveMobs(),...pkPlayers()]
+    .sort((a,b)=>cheb(a,player)-cheb(b,player));
+  if(!alive.length){ setLock(null); return; }
+  const i=alive.indexOf(locked);
+  setLock(alive[(i+1)%alive.length]);
+};
+acquireTarget=function(range,needLos=true){
+  validateLock();
+  // jogador PK travado mantém o lock mesmo um pouco fora do alcance:
+  // exori persegue ele em vez de roubar o lock p/ um mob próximo
+  const lockRange=locked&&locked.isPlayerRemote?range+3:range;
+  if(locked&&(!locked.isPlayerRemote||isPkTarget(locked))&&
+     cheb(locked,player)<=lockRange&&
+     (!needLos||!lineBlocked(player.x,player.y,locked.x,locked.y)))
+    return locked;
+  const near=nearestTargetAny(range,needLos);
+  if(near){ if(near!==locked) setLock(near,false); return near; }
+  return null;
+};
+updateTargetInfo=function(){
+  const el=document.getElementById('target-info'); if(!el) return;
+  const txt=locked&&locked.hp>0
+    ? locked.name+(locked.isPlayerRemote?(locked.pk?' ☠':''):'')+
+      ' · HP '+Math.max(0,Math.ceil(locked.hp))+'/'+locked.maxHp+
+      ' · '+cheb(locked,player)+' sqm'
+    : 'Sem alvo travado';
+  if(el.textContent!==txt) el.textContent=txt;
+};
+const _updateAutoAttack=updateAutoAttack;
+updateAutoAttack=function(dt){
+  if(EXT.deadT>0) return;
+  if(locked&&locked.isPlayerRemote&&!isPkTarget(locked)) return; // sem PK dos dois: não persegue
+  _updateAutoAttack(dt);
+};
+// --- dano de spell em jogador PK (sincronizado por pkhit, feedback local)
+function pkMul(id){
+  if(!id) return 0.6;
+  const s=SPELLS[id]; if(!s) return 0.6;
+  if(s.group==='healing'||s.group==='support') return 0;
+  let m=s.cat==='mas'?0.42:s.cat==='hur'?0.5:0.55;
+  if(id==='granFrigo'||id==='hollowBoom') m=0.55;
+  if(id==='mortRain') m=0.5;
+  if(id==='kUlt') m=0.45;
+  if(EXT2.epicActive===id) m*=1.35; // épica dói mais, sem apagar (HP 600)
+  return m;
+}
+function pkSpellHit(r,amount,opts={}){
+  if(!r||!EXT.pk||!r.pk||ONLINE.spectator||EXT.deadT>0) return 0;
+  if(!onlineIsPlayer(r.id)||(r.hp??600)<=0) return 0;
+  amount=Math.max(1,Math.min(175,Math.round(amount)));
+  let crit=false;
+  if(!opts.noCrit&&Math.random()<0.10){
+    amount=Math.min(190,Math.round(amount*1.5)); crit=true; }
+  EXT2.pkHits++;
+  const hitMsg={v:1,k:'pkhit',id:ONLINE.id,to:r.id,amount,seq:++EXT2.pkSeq,
+    spell:opts.spell||EXT2.currentSpell||'',kind:opts.kind||'',
+    epic:!!opts.epic||EXT2.epicActive===(opts.spell||EXT2.currentSpell)};
+  onlineSend(hitMsg); onlineSend(hitMsg); // relay demo perde msg: reenvio c/ dedupe por seq
+  addFloat(r.px,r.py-0.85,amount,crit?'#ffd76b':'#ffb347',{big:crit||amount>=70});
+  if(crit) addFloat(r.px,r.py-1.2,'CRÍTICO!','#ffd76b',{big:true});
+  r.flashT=0.25;
+  const el=ELEMENTS[opts.kind];
+  burstParticles(r.px,r.py-0.3,el?el.parts:['#ffd76b','#ffffff'],7,2.0,
+    el?el.dust:'mote');
+  sfx(crit?'crit':'hit');
+  return amount;
+}
+function pkAreaHit(tiles,a,b,opts={}){
+  if(isOtherFx()||!EXT.pk) return 0;
+  const set=new Set(tiles.map(([x,y])=>x+','+y)); let hits=0;
+  for(const r of ONLINE.remotes.values()){
+    if(!r.pk||!onlineIsPlayer(r.id)||(r.hp??600)<=0) continue;
+    const tx=Math.round(r.px),ty=Math.round(r.py);
+    if(!set.has(tx+','+ty)) continue;
+    if(opts.skipCaster&&tx===player.x&&ty===player.y) continue;
+    const amount=randRange(a,b)*pkMul(EXT2.currentSpell);
+    if(pkSpellHit(r,amount,{kind:opts.kind})) hits++;
+  }
+  return hits;
+}
+const _hitTiles=hitTiles;
+hitTiles=function(id,tiles,a,b,color,opts={}){
+  if(isOtherFx()) return 0; // animação remota nunca causa dano duplicado
+  const prev=EXT2.currentSpell; EXT2.currentSpell=id;
+  try{
+    const hits=_hitTiles(id,tiles,a,b,color,opts);
+    return hits+pkAreaHit(tiles,a,b,opts);
+  } finally { EXT2.currentSpell=prev; }
+};
+const _knightHitTiles=knightHitTiles;
+knightHitTiles=function(tiles,a,b,opts={}){
+  if(isOtherFx()) return 0;
+  const hits=_knightHitTiles(tiles,a,b,opts);
+  return hits+pkAreaHit(tiles,a,b,{kind:KNIGHT.iceOn?'ice':'steel'});
+};
+const _damageRotwormExt=damageRotworm;
+damageRotworm=function(r,amount,color,kind,burst,opts){
+  if(!r||r.isFakeTarget) return 0;
+  if(r.isPlayerRemote){
+    if(isOtherFx()) return 0;
+    return pkSpellHit(r.remote,amount*pkMul(EXT2.currentSpell),
+      {kind:kind||'',spell:EXT2.currentSpell});
+  }
+  if(isOtherFx()) return 0;
+  return _damageRotwormExt(r,amount,color,kind,burst,opts);
+};
+const _knightDamage=knightDamage;
+knightDamage=function(r,phys,opts={}){
+  if(!r||r.isFakeTarget||isOtherFx()) return 0;
+  if(r.isPlayerRemote){
+    const sb=shieldingBonuses();
+    let p=phys*(opts.spell?sb.spellMul:1);
+    if(KNIGHT.weapon==='sword'&&Math.random()<sb.critChance) p*=sb.critMul;
+    if(KNIGHT.iceOn) p*=1+sb.icePct;
+    const dealt=pkSpellHit(r.remote,p*pkMul(EXT2.currentSpell),
+      {kind:KNIGHT.iceOn?'ice':'steel',spell:EXT2.currentSpell});
+    if(dealt&&opts.slow) addFloat(r.px,r.py-1.1,'lentidão','#bdeaff');
+    return dealt;
+  }
+  return _knightDamage(r,phys,opts);
+};
+// captura spell/épica em impactos atrasados e orbes (exori persegue o lock)
+const _schedulePending=schedulePending;
+schedulePending=function(t,fn){
+  const spell=EXT2.currentSpell, epic=EXT2.epicActive;
+  _schedulePending(t,()=>{
+    const ps=EXT2.currentSpell, pe=EXT2.epicActive;
+    EXT2.currentSpell=spell; EXT2.epicActive=epic;
+    try{ return fn(); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
+  });
+};
+const _spawnOrb=spawnOrb;
+spawnOrb=function(cfg){
+  const orb=_spawnOrb(cfg);
+  orb.casterX=player.px; orb.casterY=player.py; orb.casterDir=player.dir;
+  orb.spellId=EXT2.currentSpell;
+  if(cfg.onHit){
+    const orig=cfg.onHit, spell=EXT2.currentSpell, epic=EXT2.epicActive;
+    orb.onHit=(hx,hy)=>{
+      const ps=EXT2.currentSpell, pe=EXT2.epicActive;
+      EXT2.currentSpell=spell; EXT2.epicActive=epic;
+      try{ return orig(hx,hy); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
+    };
+  }
+  return orb;
+};
+const _orbHoverPos=orbHoverPos;
+orbHoverPos=function(orb){
+  if(orb.origin==='other'&&orb.casterX!==undefined){
+    const d=DIRS[DIR_NAMES[orb.casterDir??2]];
+    return [orb.casterX+d[0]*0.55-d[1]*0.5*orb.side,
+            orb.casterY-0.75+d[1]*0.4+d[0]*0.5*orb.side];
+  }
+  return _orbHoverPos(orb);
+};
+// --- cast: broadcast + épica (carga -> silêncio -> cast) + hooks knight
+const _castSpell=castSpell;
+function castTargetInfo(){
+  if(locked&&locked.isPlayerRemote)
+    return {tp:locked.remoteId,tx:locked.x,ty:locked.y};
+  if(locked&&locked.hp>0)
+    return {tu:locked.uid||(locked.kind+'@'+locked.home[0]+','+locked.home[1]),
+      tx:locked.x,ty:locked.y};
+  const d=dirVec();
+  return {tx:player.x+d[0]*3,ty:player.y+d[1]*3};
+}
+function doSelfCast(id,epic){
+  EXT2.currentSpell=id; EXT2.epicActive=epic?id:null;
+  try{ _castSpell(id); } finally { EXT2.currentSpell=null; EXT2.epicActive=null; }
+  if(id==='kEnchant') onlineBroadcastState();
+  if(id==='kChains'&&EXT.pk){ // correntes também prendem jogador PK na área
+    const tiles=propagateTiles(squareTiles(player.x,player.y,4),player.x,player.y,4);
+    const set=new Set(tiles.map(([x,y])=>x+','+y));
+    for(const p of pkPlayers()) if(set.has(p.x+','+p.y)){
+      spawnManifest('iceChains',p.px,p.py-0.2,{dur:2.6,scale:1});
+      EXT2.currentSpell=id;
+      knightDamage(p,randRange(30,50),{slow:[0.35,3.5],spell:true});
+      EXT2.currentSpell=null;
+    }
+  }
+  if(id==='kThrow'&&locked&&isPkTarget(locked)&&cheb(locked,player)<=7){
+    const p=locked; EXT2.currentSpell=id;
+    schedulePending(0.2,()=>{ if(isPkTarget(p)){
+      spawnManifest('slashArc',p.px,p.py-0.25,{dur:0.35,scale:0.9});
+      knightDamage(p,randRange(90,130),{big:true,spell:true}); } });
+    schedulePending(0.78,()=>{ if(isPkTarget(p))
+      knightDamage(p,randRange(54,78),{spell:true}); });
+    EXT2.currentSpell=null;
+  }
+  if(id==='pMas'){ // chuva de cruzes legível mesmo fora da abertura épica
+    for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.4;
+      spawnHex(player.px+Math.cos(a)*1.7,player.py+Math.sin(a)*1.4,
+        {r:1.05,dur:1.0,delay:i*0.07}); }
+    spawnManifest('harmonicRing',player.px,player.py,{dur:1.1,scale:1.3});
+  }
+}
+castSpell=function(id,opts={}){
+  if(opts.origin||isOtherFx()) return _castSpell(id,opts);
+  const s=SPELLS[id]; if(!s) return _castSpell(id,opts);
+  if(worldPaused||KNIGHT.ultT>0||EXT.deadT>0) return;
+  if(ONLINE.spectator){
+    addFloat(player.px,player.py-1,'Espectador não conjura','#cdb98f'); return; }
+  if(exhaustionOn&&(cooldowns[s.group]>0||(spellCds[id]||0)>0)) return;
+  const opening=!(lastCast.id===id&&gameTime-lastCast.at<1.0);
+  const epic=!!(EPIC_SPELLS[id]&&opening);
+  if(ONLINE.connected&&!ONLINE.spectator){
+    const t=castTargetInfo();
+    const castMsg={v:1,k:'cast',id:ONLINE.id,seq:++EXT2.castSeq,spell:id,
+      x:+player.px.toFixed(2),y:+player.py.toFixed(2),dir:player.dir,
+      path,opening:opening?1:0,epic:epic?1:0,...t};
+    onlineSend(castMsg); onlineSend(castMsg); // dedupe por seq no receptor
+  }
+  if(epic&&id!=='kUlt'){
+    if(EXT2.charging===id) return;
+    EXT2.charging=id;
+    const kind=EPIC_SPELLS[id].kind, cx=player.px, cy=player.py;
+    epicChargeFx(cx,cy,kind); epicSfx(kind,'charge');
+    addFloat(cx,cy-1.25,EPIC_SPELLS[id].name+'…','#ffffff',{big:true});
+    schedulePending(EPIC_CHARGE-0.09,()=>epicSfx(kind,'silence'));
+    schedulePending(EPIC_CHARGE,()=>{
+      EXT2.charging=null;
+      if(EXT.deadT>0) return;
+      doSelfCast(id,true);
+    });
+    schedulePending(EPIC_CHARGE+epicAnticipation(id),()=>{
+      epicImpactFx(cx,cy,kind,id); epicSfx(kind,'impact');
+    });
+    return;
+  }
+  if(epic&&id==='kUlt'){ // carga durante a estátua; explosão é o clímax
+    epicSfx('steel','charge');
+    schedulePending(2.82,()=>epicSfx('steel','silence'));
+  }
+  doSelfCast(id,epic);
+};
+const _knightExplodeUlt=knightExplodeUlt;
+knightExplodeUlt=function(){
+  const cx=player.px, cy=player.py;
+  EXT2.currentSpell='kUlt'; EXT2.epicActive='kUlt';
+  try{ _knightExplodeUlt(); } finally { EXT2.currentSpell=null; EXT2.epicActive=null; }
+  epicImpactFx(cx,cy,KNIGHT.iceOn?'ice':'steel','kUlt');
+  epicSfx(KNIGHT.iceOn?'ice':'steel','impact');
+};
+// --- animação das spells dos outros (toggle; dano segue por evento)
+function remoteTargetObj(m){
+  if(m.tp){
+    if(m.tp===ONLINE.id)
+      return {isFakeTarget:true,name:ONLINE.name,x:player.x,y:player.y,
+        px:player.px,py:player.py,hp:Math.max(1,player.hp),maxHp:player.maxHp,size:1};
+    const r=ONLINE.remotes.get(m.tp);
+    if(r) return playerProxy(r);
+  }
+  if(m.tu){ const mob=findMobByUid(m.tu); if(mob) return mob; }
+  if(Number.isFinite(m.tx)&&Number.isFinite(m.ty))
+    return {isFakeTarget:true,name:'',x:Math.round(m.tx),y:Math.round(m.ty),
+      px:m.tx,py:m.ty,hp:9999,maxHp:9999,size:1};
+  return null;
+}
+function doRemoteCast(m,r,epic){
+  const s=SPELLS[m.spell]; if(!s) return false;
+  const cx=Number.isFinite(m.x)&&Math.abs(m.x-r.px)<8?m.x:r.px;
+  const cy=Number.isFinite(m.y)&&Math.abs(m.y-r.py)<8?m.y:r.py;
+  const SPELL_KIND={visStrike:'energy',visHur:'energy',visLux:'energy',vis:'energy',
+    utamoVis:'energy',frigo:'ice',frigoHur:'ice',granFrigo:'ice',masFrigo:'ice',
+    tera:'earth',masTera:'earth',san:'holy',exura:'holy',utevoLux:'holy',
+    flam:'fire',flamHur:'fire',masFlam:'fire',hollow:'hollow',hollowHur:'hollow',
+    hollowBoom:'hollow',masHollow:'hollow',utamo:'hollow',mort:'mort',
+    mortHur:'mort',mortRain:'mort',masMort:'mort',pSan:'holy',pDivine:'holy',
+    pHur:'holy',pMas:'holy',pHeal:'holy'};
+  const kind=(EPIC_SPELLS[m.spell]||{}).kind||SPELL_KIND[m.spell]||
+    (m.spell&&m.spell[0]==='k'?'ice':'energy');
+  // suporte/cura: só visual no caster remoto, nunca mexe no estado local
+  if(s.group==='healing'||s.group==='support'){
+    withEffectOrigin('other',()=>{
+      const el=ELEMENTS[s.group==='healing'?'holy':kind]||ELEMENTS.holy;
+      burstParticles(cx,cy-0.3,el.parts,12,1.8,el.dust);
+      spawnLight(cx,cy,el.glow,1.4,0.7);
+      if(m.spell==='exura'||m.spell==='pHeal'||m.spell==='kExura')
+        spawnHex(cx,cy-0.25,{r:1.2,dur:1.0});
+      if(m.spell==='kArmor') spawnManifest('icePlate',cx,cy-0.2,{dur:1.1});
+      if(m.spell==='kMarch') for(let i=0;i<3;i++)
+        spawnManifest('frostTrail',cx,cy+0.28,{dur:1.0,scale:1,delay:i*0.06});
+    });
+    sfx(s.group==='healing'?'heal':kind==='ice'?'ice':kind);
+    return true;
+  }
+  const saved={x:player.x,y:player.y,px:player.px,py:player.py,dir:player.dir,
+    path,locked,cd:{...cooldowns},scd:{...spellCds},last:{...lastCast},
+    support:supportScale,shield,shieldT,utevoT,hp:player.hp,pose:castPoseT,
+    manual:AUTO.manualT,mastery:KNIGHT.mastery,weapon:KNIGHT.weapon,
+    ice:KNIGHT.iceOn,ultT:KNIGHT.ultT,armorT:KNIGHT.armorT,dash:KNIGHT.dash};
+  try{
+    player.x=Math.round(cx); player.y=Math.round(cy);
+    player.px=cx; player.py=cy; player.dir=[0,1,2,3].includes(m.dir)?m.dir:r.dir;
+    path=['arc','conj','knight','paladin'].includes(m.path)?m.path:r.path;
+    KNIGHT.mastery=r.mastery||KNIGHT.mastery;
+    KNIGHT.weapon=r.weapon||KNIGHT.weapon;
+    KNIGHT.iceOn=!!r.ice;
+    locked=remoteTargetObj(m);
+    cooldowns.attack=0; cooldowns.healing=0; cooldowns.support=0;
+    for(const k of Object.keys(spellCds)) spellCds[k]=0;
+    lastCast={id:null,at:-99,streak:0}; // abertura remota não vira spam local
+    EXT2.currentSpell=m.spell; EXT2.epicActive=epic?m.spell:null;
+    withEffectOrigin('other',()=>_castSpell(m.spell));
+    if(m.spell==='pMas') withEffectOrigin('other',()=>{
+      for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.4;
+        spawnHex(cx+Math.cos(a)*1.7,cy+Math.sin(a)*1.4,{r:1.05,dur:1.0,delay:i*0.07}); }
+      spawnManifest('harmonicRing',cx,cy,{dur:1.1,scale:1.3});
+    });
+    if(m.spell==='kUlt'){ // estátua remota já desenhada; explosão visual em 3s
+      const ux=cx,uy=cy;
+      withEffectOrigin('other',()=>schedulePending(3,()=>{
+        spawnManifest('wallBlast',ux,uy-0.2,{dur:1.05,scale:2.2});
+        epicImpactFx(ux,uy,KNIGHT.iceOn?'ice':'steel','kUlt');
+        epicSfx(KNIGHT.iceOn?'ice':'steel','impact');
+      }));
+    }
+  } finally {
+    player.x=saved.x; player.y=saved.y; player.px=saved.px; player.py=saved.py;
+    player.dir=saved.dir; path=saved.path; locked=saved.locked;
+    Object.assign(cooldowns,saved.cd);
+    for(const k of Object.keys(spellCds)) delete spellCds[k];
+    Object.assign(spellCds,saved.scd);
+    lastCast=saved.last; supportScale=saved.support;
+    shield=saved.shield; shieldT=saved.shieldT; utevoT=saved.utevoT;
+    player.hp=saved.hp; castPoseT=saved.pose; AUTO.manualT=saved.manual;
+    KNIGHT.mastery=saved.mastery; KNIGHT.weapon=saved.weapon;
+    KNIGHT.iceOn=saved.ice; KNIGHT.ultT=saved.ultT;
+    KNIGHT.armorT=saved.armorT; KNIGHT.dash=saved.dash;
+    EXT2.currentSpell=null; EXT2.epicActive=null;
+  }
+  return true;
+}
+function renderRemoteCast(m,r){
+  if(!EXT.otherSpells){ EXT2.remoteCastsSkipped++; return false; }
+  if(!SPELLS[m.spell]||!r) return false;
+  EXT2.remoteCasts++;
+  const epic=!!(m.epic&&EPIC_SPELLS[m.spell]);
+  if(epic&&m.spell!=='kUlt'){
+    const kind=EPIC_SPELLS[m.spell].kind;
+    const cx=Number.isFinite(m.x)?m.x:r.px, cy=Number.isFinite(m.y)?m.y:r.py;
+    withEffectOrigin('other',()=>epicChargeFx(cx,cy,kind));
+    epicSfx(kind,'charge');
+    addFloat(cx,cy-1.25,EPIC_SPELLS[m.spell].name+'…','#ffffff',{big:true});
+    schedulePending(EPIC_CHARGE-0.09,()=>epicSfx(kind,'silence'));
+    schedulePending(EPIC_CHARGE,()=>doRemoteCast(m,r,true));
+    withEffectOrigin('other',()=>schedulePending(
+      EPIC_CHARGE+epicAnticipation(m.spell),()=>{
+        epicImpactFx(cx,cy,kind,m.spell); epicSfx(kind,'impact');
+      }));
+    return true;
+  }
+  if(epic&&m.spell==='kUlt') epicSfx('steel','charge');
+  return doRemoteCast(m,r,epic);
+}
+// --- mobs sincronizados: host = menor join entre jogadores; snapshot
+// compacto frequente + full periódico/sob pedido; não-host interpola.
+function ensureMobNet(r){
+  if(r.netX===undefined){
+    r.netX=r.px; r.netY=r.py; r.netVx=0; r.netVy=0; r.netMoving=false;
+    try{ Object.defineProperty(r,'moving',
+      {get(){ return this.moveT>0||!!this.netMoving; },configurable:true}); }
+    catch(e){}
+  }
+  return r;
+}
+rotworms.forEach((r,i)=>{
+  if(!r.uid) r.uid='f'+i+'-'+r.kind+'@'+r.home[0]+','+r.home[1];
+  ensureMobNet(r);
+});
+function mobUid(r){ return r.uid||(r.kind+'@'+r.home[0]+','+r.home[1]); }
+function electedHostId(){
+  const now=performance.now();
+  const list=[{id:ONLINE.id,join:ONLINE.joinTs,self:true}];
+  for(const r of ONLINE.remotes.values())
+    if(now-r.lastSeen<3500) list.push({id:r.id,join:r.join,self:false});
+  list.sort((a,b)=>a.join-b.join||(a.id<b.id?-1:1));
+  const players=list.slice(0,ONLINE_MAX_PLAYERS);
+  return players.length?players[0].id:null;
+}
+function isMobHost(){ return electedHostId()===ONLINE.id&&!ONLINE.spectator; }
+function onlineWithOthers(){
+  return ONLINE.connected&&onlineRoster().length>1;
+}
+function mobSnapshotMsg(){
+  return {v:1,k:'mobsync2',id:ONLINE.id,seq:++EXT2.snapSeq,
+    m:rotworms.map(r=>[mobUid(r),r.x,r.y,r.dir,Math.ceil(Math.max(0,r.hp)),
+      (r.hp>0?1:0)|(r.summoned?2:0)|(r.emergeT>0?4:0)|
+      ((r.moving||r.path.length)?8:0),
+      +(r.respawnT||0).toFixed(1),
+      +r.px.toFixed(2),+r.py.toFixed(2)])};
+}
+function mobFullMsg(){
+  return {v:1,k:'mobfull',id:ONLINE.id,seq:++EXT2.snapSeq,
+    m:rotworms.map(r=>({u:mobUid(r),k:r.kind,e:r.extMob||'',
+      s:r.summoned?1:0,x:r.x,y:r.y,px:+r.px.toFixed(2),py:+r.py.toFixed(2),
+      d:r.dir,hp:Math.ceil(Math.max(0,r.hp)),mh:r.maxHp,home:r.home,
+      rt:+(r.respawnT||0).toFixed(1),dt:+(r.deathT||0).toFixed(2),
+      em:+(r.emergeT||0).toFixed(2),sz:r.size||1,sp:r.speed,
+      me:r.meleeMax||0,xp:r.xp||0,name:r.name}))};
+}
+function acceptSnapshotFrom(senderId){
+  if(senderId===electedHostId()) return true;
+  return gameTime-EXT2.lastSnapAt>2.5; // host eleito sumiu: aceita o próximo
+}
+function seqOk(senderId,seq){
+  if(!Number.isFinite(seq)) return true;
+  const last=EXT2.lastSeqByHost[senderId]||0;
+  if(seq<=last) return false;
+  EXT2.lastSeqByHost[senderId]=seq;
+  return true;
+}
+function applyMobEntry(uid,x,y,dir,hp,flags,respawnT,px,py,authoritativeHp){
+  const r=findMobByUid(uid); if(!r) return null;
+  ensureMobNet(r);
+  const dtSnap=Math.max(0.05,Math.min(1,gameTime-EXT2.lastSnapAt||0.25));
+  const jump=Math.hypot(px-r.netX,py-r.netY);
+  const vmax=(r.speed||2)*1.25;
+  if(jump>1.6){ r.netVx=0; r.netVy=0; r.px=px; r.py=py; } // teleporte/respawn: sem extrapolar
+  else {
+    r.netVx=Math.max(-vmax,Math.min(vmax,(px-r.netX)/dtSnap));
+    r.netVy=Math.max(-vmax,Math.min(vmax,(py-r.netY)/dtSnap));
+  }
+  r.netX=px; r.netY=py; r.x=x; r.y=y; r.dir=dir;
+  r.netMoving=!!(flags&8);
+  if(Math.hypot(px-r.px,py-r.py)>3){ r.px=px; r.py=py; }
+  const alive=!!(flags&1);
+  if(alive){
+    if(r.hp<=0){ // respawn do host: revive no lugar certo, sem duplicar
+      r.hp=hp; r.px=px; r.py=py; r.deathT=0; r.path=[]; r.moveT=0;
+      r.emergeT=(flags&4)?0.75:0; r.lastHitAt=-99;
+    } else {
+      r.hp=authoritativeHp&&gameTime-r.lastHitAt>0.9?hp:Math.min(r.hp,hp);
+      if(flags&4) r.emergeT=Math.max(r.emergeT||0,0.3);
+    }
+    r.respawnT=0;
+  } else {
+    if(r.hp>0){ r.hp=0; r.path=[]; r.moveT=0;
+      r.deathT=r.kind==='dragon'?1.7:0.75; }
+    r.respawnT=respawnT;
+    if(r.summoned&&respawnT>9000) r.respawnT=99999;
+  }
+  return r;
+}
+function applyMobSnapshot(m){
+  if(!Array.isArray(m.m)) return 0;
+  let n=0,missingSummon=false;
+  for(const e of m.m){
+    if(!Array.isArray(e)||e.length<9) continue;
+    const r=applyMobEntry(e[0],e[1],e[2],e[3],e[4],e[5],e[6],e[7],e[8],false);
+    if(r) n++; else if(e[5]&2) missingSummon=true;
+  }
+  EXT2.lastSnapAt=gameTime; EXT2.snapFrom=m.id;
+  if(missingSummon) EXT2.gotFull=false; // pede full p/ criar o summon
+  return n;
+}
+function applyMobFull(m){
+  if(!Array.isArray(m.m)) return 0;
+  const seen=new Set(); let n=0;
+  for(const e of m.m){
+    if(!e||typeof e.u!=='string') continue;
+    seen.add(e.u);
+    let r=findMobByUid(e.u);
+    if(!r){
+      r=new Creature(e.px??e.x,e.py??e.y,{hp:e.hp,maxHp:e.mh||e.hp||65,
+        speed:e.sp||1.8,name:e.name||e.k,kind:e.k,size:e.sz||1,
+        home:e.home||[e.x,e.y],wanderT:2,respawnT:e.rt||0,
+        aggroRange:8,meleeMax:e.me||18,extMob:e.e||undefined,
+        summoned:!!e.s,xp:e.xp||0,uid:e.u});
+      rotworms.push(r); ensureMobNet(r);
+    }
+    r.kind=e.k; r.extMob=e.e||r.extMob; r.summoned=!!e.s;
+    r.maxHp=e.mh||r.maxHp; r.home=e.home||r.home; r.name=e.name||r.name;
+    r.size=e.sz||r.size; r.speed=e.sp||r.speed;
+    if(e.me) r.meleeMax=e.me;
+    if(e.xp) r.xp=e.xp;
+    const flags=(e.hp>0?1:0)|(e.s?2:0)|(e.em>0?4:0);
+    applyMobEntry(e.u,e.x,e.y,e.d,e.hp,flags,e.rt,e.px,e.py,true);
+    r.deathT=e.dt||r.deathT; r.emergeT=e.em||0;
+    n++;
+  }
+  // summon que o host não tem mais (clearsummons/morte) some aqui também
+  for(let i=rotworms.length-1;i>=0;i--)
+    if(rotworms[i].summoned&&!seen.has(mobUid(rotworms[i]))&&
+       gameTime-(rotworms[i].summonedAt||-99)>6) // summon novo: host pode não ter visto ainda
+      rotworms.splice(i,1);
+  EXT2.gotFull=true; EXT2.lastSnapAt=gameTime; EXT2.snapFrom=m.id;
+  return n;
+}
+const _updateRotworm=updateRotworm;
+updateRotworm=function(r,dt){
+  ensureMobNet(r);
+  if(onlineWithOthers()&&!isMobHost()){
+    // não-host: nada de IA/respawn próprios; interpola o snapshot do host
+    if(r.deathT>0) r.deathT=Math.max(0,r.deathT-dt);
+    if(r.emergeT>0) r.emergeT=Math.max(0,r.emergeT-dt);
+    if(r.slowT>0) r.slowT-=dt;
+    r.path=[]; r.moveT=0;
+    if(r.hp>0){
+      const age=Math.min(0.35,Math.max(0,gameTime-EXT2.lastSnapAt));
+      const tx=r.netX+r.netVx*age, ty=r.netY+r.netVy*age;
+      const k=1-Math.pow(0.00001,dt);
+      r.px+=(tx-r.px)*k; r.py+=(ty-r.py)*k;
+      if(r.netMoving||Math.hypot(tx-r.px,ty-r.py)>0.03)
+        r.walkPhase+=dt*(r.speed||2)*1.9;
+    }
+    return;
+  }
+  const wasDead=r.hp<=0;
+  _updateRotworm(r,dt);
+  if(wasDead&&r.hp>0&&ONLINE.connected&&onlineRoster().length>1){
+    onlineSend({v:1,k:'mobrespawn',id:ONLINE.id,uid:mobUid(r),
+      x:r.x,y:r.y,hp:Math.ceil(r.hp)});
+    EXT2.snapAcc=99; // snapshot imediato no próximo tick
+  }
+};
+function mobSyncTick(dt){
+  const hostId=electedHostId();
+  if(hostId!==EXT2.hostId){
+    const wasHost=EXT2.hostId===ONLINE.id;
+    EXT2.hostId=hostId;
+    if(hostId===ONLINE.id){ EXT2.forceFull=true; EXT2.snapAcc=99; }
+    else if(hostId){ EXT2.gotFull=false; EXT2.lastReqAt=-99; }
+    if(wasHost&&hostId!==ONLINE.id) EXT2.gotFull=false;
+  }
+  if(!ONLINE.connected) return;
+  const roster=onlineRoster();
+  if(isMobHost()){
+    EXT2.snapAcc+=dt; EXT2.fullAcc+=dt;
+    const anyMoving=rotworms.some(r=>r.hp>0&&(r.moving||r.path.length))||
+      rotworms.some(r=>r.hp<=0&&r.respawnT>0&&r.respawnT<2);
+    const interval=!anyMoving?1:
+      (roster.length>=4?0.33:EXT.fpsTier>0?0.4:0.25);
+    if(roster.length>1&&EXT2.snapAcc>=interval){
+      EXT2.snapAcc=0; onlineSend(mobSnapshotMsg());
+    }
+    if((EXT2.forceFull&&EXT2.fullAcc>0.7)||
+       (roster.length>1&&EXT2.fullAcc>5)){
+      EXT2.forceFull=false; EXT2.fullAcc=0;
+      onlineSend(mobFullMsg());
+    }
+  } else if(roster.length>1){
+    const needFull=!EXT2.gotFull||gameTime-EXT2.lastSnapAt>3;
+    if(needFull&&gameTime-EXT2.lastReqAt>1.5){
+      EXT2.lastReqAt=gameTime;
+      onlineSend({v:1,k:'mobreq',id:ONLINE.id,to:hostId});
+    }
+  }
+}
+const _extTick=extTick;
+extTick=function(dt){ _extTick(dt); mobSyncTick(dt); };
+const _summonMob=summonMob;
+summonMob=function(kind,x,y){
+  const m=_summonMob(kind,x,y);
+  if(m){ ensureMobNet(m); m.summonedAt=gameTime; EXT2.forceFull=true;
+    onlineSend({v:1,k:'summon',id:ONLINE.id,mob:kind,x:m.x,y:m.y,uid:m.uid}); }
+  return m;
+};
+const _clearSummons=clearSummons;
+clearSummons=function(){ _clearSummons(); EXT2.forceFull=true; };
+const _onlineJoinRoom=onlineJoinRoom;
+onlineJoinRoom=function(room){
+  const out=_onlineJoinRoom(room);
+  EXT2.hostId=null; EXT2.gotFull=false; EXT2.lastSnapAt=-99;
+  EXT2.lastSeqByHost={}; EXT2.proxies.clear();
+  if(locked&&locked.isPlayerRemote) setLock(null,false);
+  return out;
+};
+// --- mensagens novas/interceptadas
+const _omhExt2=onlineHandleMessage;
+onlineHandleMessage=function(text){
+  let m; try{ m=JSON.parse(text); }catch(e){ return _omhExt2(text); }
+  if(!m||m.id===ONLINE.id) return _omhExt2(text);
+  const r=ONLINE.remotes.get(m.id);
+  switch(m.k){
+    case 'cast': {
+      if(!r||!onlineIsPlayer(m.id)) return;
+      if(Number.isFinite(m.seq)){
+        if(m.seq<=(r.lastCastSeq||0)) return;
+        r.lastCastSeq=m.seq;
+      }
+      r.lastSeen=performance.now();
+      renderRemoteCast(m,r);
+      return;
+    }
+    case 'pkhit': {
+      if(m.to!==ONLINE.id||!EXT.pk||ONLINE.spectator||EXT.deadT>0) return;
+      if(!r||!r.pk||!onlineIsPlayer(m.id)) return; // sem PK dos dois: sem dano
+      if(Number.isFinite(m.seq)){
+        const key=m.id+':'+m.seq;
+        if(EXT2.pkSeen.has(key)) return; // reenvio do relay: dano uma vez só
+        EXT2.pkSeen.add(key);
+        if(EXT2.pkSeen.size>64) EXT2.pkSeen.delete(EXT2.pkSeen.values().next().value);
+      }
+      let amount=Math.max(0,Math.min(200,Math.round(+m.amount||0)));
+      if(amount<=0) return;
+      EXT2.pkReceived++;
+      if(shield>0){ const ab=Math.min(shield,amount); shield-=ab; amount-=ab;
+        addFloat(player.px,player.py-0.95,'-'+ab+' escudo','#d18cff'); }
+      if(amount>0){
+        EXT.vignette=Math.min(1,0.45+amount/90); sfx('hurt');
+        const el=ELEMENTS[m.kind];
+        burstParticles(player.px,player.py-0.3,
+          el?el.parts:['#ff6b6b','#ffffff'],8,2.2,el?el.dust:'mote');
+        hurtPlayer(amount,null); // armadura/block/ult do knight valem no PK
+        updateHud();
+      }
+      return;
+    }
+    case 'mobsync2': {
+      if(!acceptSnapshotFrom(m.id)||!seqOk(m.id,m.seq)) return;
+      applyMobSnapshot(m); return;
+    }
+    case 'mobfull': {
+      if(!acceptSnapshotFrom(m.id)||!seqOk(m.id,m.seq)) return;
+      applyMobFull(m); return;
+    }
+    case 'mobreq': {
+      if(isMobHost()) EXT2.forceFull=true;
+      return;
+    }
+    case 'mobrespawn': {
+      const mob=findMobByUid(m.uid);
+      if(mob&&mob.hp<=0){
+        mob.hp=m.hp||mob.maxHp; mob.x=m.x; mob.y=m.y;
+        mob.px=m.x; mob.py=m.y; mob.netX=m.x; mob.netY=m.y;
+        mob.deathT=0; mob.respawnT=0; mob.emergeT=0.75; mob.path=[];
+      }
+      return;
+    }
+    case 'mobdmg': {
+      const mob=findMobByUid(m.uid);
+      if(mob&&mob.hp>0){
+        const before=mob.hp;
+        mob.hp=Math.max(0,Math.min(mob.hp,+m.hp||mob.hp));
+        mob.flashT=0.2; mob.hitT=0.28; mob.lastHitAt=gameTime;
+        if(before>mob.hp)
+          addFloat(mob.px,mob.py-0.6,Math.round(before-mob.hp),'#ffd76b');
+        if(mob.hp<=0){ mob.path=[]; mob.deathT=mob.kind==='dragon'?1.7:0.75;
+          mob.respawnT=mob.summoned?99999:mob.kind==='dragon'?25:8; }
+      }
+      return;
+    }
+    case 'mobdead': {
+      const mob=findMobByUid(m.uid);
+      if(mob&&mob.hp>0){
+        mob.hp=0; mob.path=[]; mob.flashT=0.2;
+        mob.deathT=mob.kind==='dragon'?1.7:0.75;
+        mob.respawnT=mob.summoned?99999:mob.kind==='dragon'?25:8;
+        addFloat(mob.px,mob.py-0.8,'☠','#ffd76b');
+      }
+      return;
+    }
+    case 'summon': {
+      _omhExt2(text);
+      const mob=findMobByUid(m.uid);
+      if(mob) ensureMobNet(mob);
+      if(isMobHost()) EXT2.forceFull=true;
+      return;
+    }
+    case 'clearsummons': {
+      _omhExt2(text);
+      if(isMobHost()) EXT2.forceFull=true;
+      return;
+    }
+  }
+  return _omhExt2(text);
+};
+// --- HUD: toggle visível das spells dos outros + comando /spells
+const _extHud=extHud;
+extHud=function(){
+  _extHud();
+  const hud=document.getElementById('ext-hud'); if(!hud) return;
+  const b=document.createElement('button');
+  b.id='ext-other-spells';
+  b.textContent='Spells dos outros: '+(EXT.otherSpells?'ON':'OFF');
+  b.style.cssText='height:30px;min-height:30px;padding:2px 9px;'+
+    'font-size:11.5px;background:#2a1a0ce6;border:1px solid '+
+    (EXT.otherSpells?'#3f7a4a':'#8a6428')+';border-radius:8px;color:'+
+    (EXT.otherSpells?'#9fe8a8':'#cdb98f');
+  b.onclick=()=>setOtherSpells(!EXT.otherSpells);
+  hud.appendChild(b);
+};
+const _onlineSayExt2=onlineSay;
+onlineSay=function(text){
+  const t=String(text||'').trim().toLowerCase();
+  if(t==='/spells'){ setOtherSpells(!EXT.otherSpells); return true; }
+  if(t==='/spells on'){ setOtherSpells(true); return true; }
+  if(t==='/spells off'){ setOtherSpells(false); return true; }
+  return _onlineSayExt2(text);
+};
 extHud();
 
 window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,spellsForPath,visibleSpells,setTab,
@@ -9358,8 +10991,12 @@ window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,s
   knightTick,castKnight,applySlow,spellCds,drawKnight,
   ICE_STATS,drawIceShard,drawIceEruption,drawIceRing,drawIceFan,drawIceChainLink,
   drawIceMist,drawIceSparks,iceGrow,iceCountScale,iceFrameBudget,drawIcePlates,drawKnightWeapon,
-  drawHolyCross,drawHollowCore,drawWhiteLion,drawFurTufts,drawArmorPlate,drawCrystalOrnament,AUTO,updateAutoAttack,attackSwing,performKnightAutoAttack,performMageAutoAttack,OUTFITS,OUTFIT_PALETTE,outfitState,outfitDef,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,drawMage,longPressStart,longPressMove,longPressCancel,get outfitUI(){return outfitUI},get worldPaused(){return worldPaused},get longPress(){return longPress},LONG_PRESS_MS,drawSteelArc,drawFlameRibbon,drawIgniteSeal,drawLeafSeal,drawVine,drawStonePlate,drawPhoenix,drawWorldTree,
-  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie};
+  drawHolyCross,drawHollowCore,drawWhiteLion,drawFurTufts,drawArmorPlate,drawCrystalOrnament,AUTO,updateAutoAttack,attackSwing,performKnightAutoAttack,performMageAutoAttack,OUTFITS,OUTFIT_PALETTE,ELEMENT_OUTFITS,ELEMENT_IDS,outfitState,outfitDef,outfitElementOf,outfitIdForElement,openOutfit,closeOutfit,outfitCycle,outfitSelectElement,syncOutfitUI,drawOutfitPreview,drawMage,longPressStart,longPressMove,longPressCancel,get outfitUI(){return outfitUI},get worldPaused(){return worldPaused},get longPress(){return longPress},LONG_PRESS_MS,drawSteelArc,drawFlameRibbon,drawIgniteSeal,drawLeafSeal,drawVine,drawStonePlate,drawPhoenix,drawWorldTree,
+  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie,EXT2,EPIC_SPELLS,setOtherSpells,
+  renderRemoteCast,pkSpellHit,playerProxy,pkPlayers,mobSnapshotMsg,mobFullMsg,
+  applyMobSnapshot,applyMobFull,electedHostId,isMobHost,epicSfx,epicChargeFx,
+  epicImpactFx,mobUid,ensureMobNet,hitTiles,knightHitTiles,updateRotworm,
+  validateLock,cycleTarget,updateAutoAttack,knightExplodeUlt};
 
 </script>
 </body>
