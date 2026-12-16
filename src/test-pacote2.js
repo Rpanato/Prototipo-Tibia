@@ -49,7 +49,7 @@ class Relay {
   }
 }
 
-function loadClient(relay, room, prefsObj) {
+function loadClient(relay, room, prefsObj, area='') {
   const els = new Map(), globalHandlers = {};
   const ctxStub = new Proxy({}, { get: (t, k) => {
     if (k === 'measureText') return () => ({ width: 10 });
@@ -114,6 +114,11 @@ function loadClient(relay, room, prefsObj) {
     getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
   sandbox.window.MAP_DATA = JSON.parse(
     fs.readFileSync(path.join(dir, 'map-data.json'), 'utf8'));
+  if(area){
+    const html=fs.readFileSync(path.join(dir,'../index.html'),'utf8');
+    sandbox.AREA_MAPS=JSON.parse(html.match(/window[.]AREA_MAPS = (.*);/)[1]);
+    sandbox.location.href+='&map='+area;
+  }
   sandbox.window.VOC_SPRITES = {};
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(dir, 'game.js'), 'utf8'), sandbox,
@@ -124,7 +129,7 @@ function loadClient(relay, room, prefsObj) {
     try { fn({ key: 'x', target: { tagName: 'BODY' }, preventDefault() {} }); }
     catch (e) {}
   }
-  return { G, els, store, get oscCount() { return oscCount; } };
+  return { map:sandbox.MAP_DATA, G, els, store, get oscCount() { return oscCount; } };
 }
 
 function step(c, dt) {
@@ -428,6 +433,25 @@ const mobByUid = (c, uid) => c.G.rotworms.find(r => c.G.mobUid(r) === uid);
        logs.some(e => e.kind === kind && e.phase === 'silence') &&
        logs.some(e => e.kind === kind && e.phase === 'impact'),
        `épica ${spell} (${kind}): carga+silêncio+impacto com som`);
+  }
+
+  for(const area of ['clusterA_z8','clusterA_z9','clusterB_z8']){
+    const c=loadClient(new Relay(),'area',{},area);
+    ok(c.els.get('area-map').value===area &&
+       c.map.tiles.flat().every(cell=>cell && cell.every(([key])=>c.map.sprites[key])) &&
+       [c.G.player,...c.G.rotworms].every(m=>!c.G.blocked(m.x,m.y)),area+' sprites e spawns');
+  }
+  for(const [id,s] of Object.entries(D.G.SPELLS)){
+    if(!s.words.includes(' mas ')) continue;
+    const c=loadClient(new Relay(),'shake',{}), g=c.G;
+    const tick=n=>{ for(let i=0;i<n;i++){ g.advanceTime(0.05); g.updateVisuals(0.05); } }; // sem ataques de monstros
+    g.setPath(s.path); g.setExhaustion(false); g.setShake(true);
+    g.castSpell(id); tick(19);
+    const first=g.shakeStats.triggers;
+    g.castSpell(id); tick(8);
+    ok(first===1 && g.shakeStats.triggers===2,id+' treme na abertura e repetição');
+    g.setShake(false); g.castSpell(id); tick(20);
+    ok(g.shakeStats.triggers===2,id+' respeita Shake OFF');
   }
 
   console.log(`\n${pass} ok, ${fail} falhas`);

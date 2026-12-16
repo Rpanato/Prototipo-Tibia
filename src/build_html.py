@@ -1,3 +1,4 @@
+from area_maps import build_areas
 import base64, json, os
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -266,6 +267,13 @@ html = f"""<!DOCTYPE html>
   <div class="controls">
     <button id="btn-new-room">Criar nova sala</button>
   </div>
+  <label class="menu-label" for="area-map">Mapa · reinicia a sessão</label>
+  <select id="area-map" style="width:100%;padding:9px;background:#281c12;color:#ffe3ac;border:1px solid #936731;border-radius:6px;font-size:16px">
+    <option value="">Cave original</option>
+    <option value="clusterA_z8">Galeria A · Z8</option>
+    <option value="clusterA_z9">Galeria A · Z9</option>
+    <option value="clusterB_z8">Galeria B · Z8</option>
+  </select>
   <div class="menu-label">Teste e ajustes</div>
   <div class="controls">
     <button id="btn-settings" aria-expanded="false">Ajustes</button>
@@ -343,6 +351,7 @@ html = f"""<!DOCTYPE html>
 </div></div>
 <script>
 window.MAP_DATA = {map_data};
+window.AREA_MAPS = {build_areas()};
 window.SHEET_DATA_URI = "data:image/png;base64,{sheet_b64}";
 window.VOC_SHEET_DATA_URI = "data:image/png;base64,{voc_b64}";
 window.VOC_SPRITES = {voc_meta};

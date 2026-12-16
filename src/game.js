@@ -2,6 +2,31 @@
 /* Protótipo Tibia HTML5 — cave de rotworm recortada do mapa Baiak/Styller (z8),
    sprites originais extraídos de Tibia.dat/.spr, spells com área/dano dos scripts Lua. */
 const MAP = window.MAP_DATA;
+let areaId='';
+if(window.AREA_MAPS){
+  const url=new URL(location.href), key=url.searchParams.get('map');
+  const select=document.getElementById('area-map');
+  if(Object.prototype.hasOwnProperty.call(window.AREA_MAPS,key)){
+    areaId=key;
+    const area=window.AREA_MAPS[key];
+    const floors=[],walls=[];
+    MAP.tiles.forEach((row,y)=>row.forEach((cell,x)=>{
+      if(cell.length===1 && MAP.blocking[y][x]==='.') floors.push(cell);
+      if(cell.length===2 && /^56[34]/.test(cell[1][0]) && MAP.blocking[y][x]==='#') walls.push(cell);
+    }));
+    Object.assign(MAP,area);
+    MAP.tiles=area.blocking.map((row,y)=>Array.from(row,(ch,x)=>{
+      const pool=ch==='#'?walls:floors;
+      return pool[(x*37+y*53+x*y*7+area.crop[0])%pool.length];
+    }));
+  }
+  select.value=areaId;
+  select.onchange=()=>{
+    if(select.value) url.searchParams.set('map',select.value);
+    else url.searchParams.delete('map');
+    location.assign(url.href);
+  };
+}
 const TILE = 32;
 // Câmera adaptativa: retrato de celular vê 13x19 sqm (tela de jogo alta, estilo
 // ARPG mobile); desktop/paisagem mantém o clássico 15x11. Só muda quantos sqm
@@ -452,6 +477,22 @@ function drawPhoenix(cx,cy,scale,alpha,seed,t,form){
       drawFlameRibbon(ox,oy,len,(11-row*2.5)*S,a,alpha*(0.98-row*0.16),
         (seed^Math.imul(row*17+fth*31+(sgn>0?7:3),2654435761))>>>0,1.15);
     }
+    // Ráquis e farpas recortadas em contraluz, acompanhando o batimento.
+    ctx.save(); ctx.translate(cx,cy); ctx.scale(sgn*S,S);
+    ctx.rotate(Math.sin(t*7)*0.085);
+    for(let i=0;i<6;i++){
+      const x=25+11*i,y=-92+8*i+0.8*i*i;
+      ctx.beginPath(); ctx.moveTo(5,-7);
+      ctx.bezierCurveTo(12,-38,x-12,y+25,x,y);
+      ctx.quadraticCurveTo(x-3,y+30,5,-7);
+      ctx.fillStyle='rgba(255,88,9,'+alpha*0.32+')'; ctx.fill();
+      ctx.strokeStyle='rgba(255,225,130,'+alpha*0.8+')'; ctx.lineWidth=0.9; ctx.stroke();
+      for(let j=1;j<=3;j++){
+        ctx.beginPath(); ctx.moveTo(x-j*3,y+j*7);
+        ctx.lineTo(x-j*3+6,y+j*7-5); ctx.stroke();
+      }
+    }
+    ctx.restore();
     // cauda: fitas longas descendo e curvando
     for(let i=0;i<2;i++)
       drawFlameRibbon(cx+sgn*5*S,cy+16*S,(62-i*12)*S,7*S,Math.PI/2+sgn*(0.38+i*0.34),
@@ -476,6 +517,17 @@ function drawWorldTree(cx,baseY,scale,alpha,seed,t,form){
       ctx.quadraticCurveTo(cx+sgn*(30+b*12)*S,baseY-(66+b*15)*S,
         cx+sgn*(58+b*16)*S,baseY-(58+b*20)*S); ctx.stroke(); }
   }
+  // Raízes com filete de seiva correndo para fora do tronco.
+  ctx.save(); ctx.translate(cx,baseY); ctx.scale(S,S);
+  for(let i=0;i<9;i++){
+    const a=i*2.4, x=Math.cos(a)*70, y=Math.sin(a)*19;
+    ctx.beginPath(); ctx.moveTo(0,-26);
+    ctx.bezierCurveTo(x*0.12,14,x*0.54,y-14,x,y);
+    ctx.strokeStyle='rgba(68,39,20,'+alpha+')'; ctx.lineWidth=4; ctx.stroke();
+    ctx.strokeStyle='rgba(196,255,98,'+alpha+')'; ctx.lineWidth=1.5;
+    ctx.setLineDash([14,28]); ctx.lineDashOffset=-t*65-i*5; ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.restore();
   // copa: massa de folhas luminosas em camadas, nunca círculo chapado
   const rng=mulberry(seed>>>0);
   for(let i=0;i<24;i++){
@@ -912,6 +964,13 @@ function drawLinks(camX,camY){
       const [ax,ay]=l.pts[i-1],[bx,by]=l.pts[i];
       const x0=(ax-camX)*TILE+16,y0=(ay-camY)*TILE+14;
       const x1=(bx-camX)*TILE+16,y1=(by-camY)*TILE+14;
+      if(i%3===1){
+        const u=(l.t*2.8+i*0.13)%1, x=x0+(x1-x0)*u, y=y0+(y1-y0)*u;
+        ctx.strokeStyle='rgba(119,223,255,'+alpha+')'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+6,y-7);
+        ctx.lineTo(x+4,y-10); ctx.lineTo(x+12,y-15); ctx.stroke();
+        ctx.fillStyle=ctx.strokeStyle; ctx.beginPath(); ctx.arc(x,y,2.5,0,7); ctx.fill();
+      }
       // arco quebrado animado entre nós (não raio do céu, não barra)
       for(const [w,col,a] of [[3.6,'rgba(150,70,240,',0.4],[1.5,'rgba(230,248,255,',1]]){
         ctx.strokeStyle=col+(alpha*a)+')'; ctx.lineWidth=w; ctx.beginPath();
@@ -1052,6 +1111,28 @@ function drawRiftShape(cx,cy,shape,seed,time,alpha=1){
   ctx.restore();
   ctx.globalAlpha=1;
 }
+// Reflexo anamórfico horizontal, limitado à camada de magia.
+function hollowLens(x,y,r,a){
+  if(r<4||a<=0.01) return;
+  ctx.save(); ctx.translate(x,y); ctx.globalCompositeOperation='lighter';
+  ctx.globalAlpha=Math.min(1,a);
+  const w=Math.min(188,r*5);
+  const band=ctx.createLinearGradient(-w,0,w,0);
+  for(const [u,c] of [[0,'#485aff00'],[0.32,'#676aff77'],[0.48,'#efbaff'],
+      [0.5,'#ffffff'],[0.54,'#cecfff'],[0.77,'#944bff66'],[1,'#ed41fe00']])
+    band.addColorStop(u,c);
+  ctx.fillStyle=band;
+  for(const [h,k] of [[5,0.13],[1.6,0.45],[0.65,1]]){
+    ctx.globalAlpha=Math.min(1,a*k); ctx.beginPath();
+    ctx.ellipse(0,0,w,h,0,0,Math.PI*2); ctx.fill();
+  }
+  ctx.globalAlpha=Math.min(1,a*0.38);
+  ctx.fillStyle='#9281ff';
+  for(const f of [-0.68,0.43,0.76]){
+    ctx.beginPath(); ctx.ellipse(w*f,0,1.6,3.4,0,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
 function drawRifts(camX,camY){
   for(const r of rifts){
     if(r.t<0) continue;
@@ -1061,6 +1142,7 @@ function drawRifts(camX,camY){
     r.live={aspect:shape.aspect,angle:shape.angle,skew:shape.skew,
       radius:shape.radius,phase:shape.p};
     drawRiftShape(cx,cy,shape,r.seed,gameTime+r.seed%17,0.97);
+    hollowLens(cx,cy-shape.radius*0.22,shape.radius,Math.sin(Math.PI*shape.p));
   }
 }
 function spawnSerpent(pts,opts={}){ // FLAM: corpo de línguas seguindo um caminho vivo
@@ -1207,6 +1289,17 @@ function drawIceShard(x,y,len,wid,angle,alpha,seed,opts={}){
   ctx.lineTo(tip[0],tip[1]); ctx.lineTo(MR[0],MR[1]); ctx.lineTo(BR[0],BR[1]); ctx.stroke();
   ctx.strokeStyle='rgba(230,250,255,'+(alpha*0.65)+')'; ctx.lineWidth=Math.max(0.7,wid*0.12);
   ctx.beginPath(); ctx.moveTo(ML[0],ML[1]); ctx.lineTo(iTip[0],iTip[1]); ctx.lineTo(MR[0],MR[1]); ctx.stroke();
+  if(!opts.fast&&len>24){
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+    ctx.strokeStyle='rgba(228,255,255,'+alpha*0.85+')'; ctx.lineWidth=0.8;
+    ctx.beginPath();
+    for(let i=0;i<3;i++){
+      const u=len*(0.28+i*0.15);
+      ctx.moveTo(u,-wid*0.18); ctx.lineTo(u+len*0.09,wid*0.08);
+      ctx.lineTo(u+len*0.15,wid*0.04);
+    }
+    ctx.stroke(); ctx.restore();
+  }
   if(opts.crack>0){ // rachadura antes de romper/derreter
     ctx.strokeStyle='rgba(255,255,255,'+(alpha*Math.min(1,opts.crack)*0.95)+')';
     ctx.lineWidth=1.3;
@@ -1409,6 +1502,7 @@ function drawHolyCross(cx,cy,size,alpha,seed,t,formP=1,opts={}){
 // fitas torcidas + detritos orbitando e CAINDO pra dentro + sombra que aperta.
 // Partícula sempre sugada pra dentro; nunca círculo perfeito nem explosão.
 function drawHollowCore(cx,cy,R,alpha,seed,t,opts={}){
+  if(R>12) hollowLens(cx,cy-R*0.42,R,alpha*(0.75+0.25*Math.sin(t*12)));
   const collapse=opts.collapse??0; // 0 aberto -> 1 colapsado
   const rr=R*(1-collapse*0.82)*(1+0.05*Math.sin(t*6.3+seed%9));
   ctx.save();
@@ -3510,6 +3604,18 @@ function drawSigils(camX,camY){
     const spr=SPR.sigil[style][sprVar(s.seed,2)];
     const rot=s.seed+s.t*(s.vol?0.55:0.85);
     ctx.save();ctx.translate(cx,cy);ctx.scale(1,0.55);ctx.translate(-cx,-cy);
+    if(style==='satanic'){
+      ctx.save(); ctx.translate(cx,cy); ctx.rotate(-s.t*0.38);
+      for(let i=0;i<16;i++){
+        ctx.rotate(Math.PI/8);
+        const h=R*(0.12+0.12*Math.sin(i*4+s.t*7));
+        ctx.beginPath(); ctx.moveTo(R,-3); ctx.quadraticCurveTo(R+h,0,R+h,8);
+        ctx.quadraticCurveTo(R+h*0.4,1,R,3);
+        ctx.fillStyle='rgba(156,0,32,'+alpha+')'; ctx.fill();
+        ctx.strokeStyle='rgba(255,90,77,'+alpha+')'; ctx.lineWidth=1; ctx.stroke();
+      }
+      ctx.restore();
+    }
     // camada externa girando ao contrário, menor e translúcida = profundidade
     drawSpr(spr,cx,cy,R*2.24,R*2.24,alpha*0.38,-rot*0.62,true);
     drawSpr(spr,cx,cy,R*2,R*2,alpha*0.97,rot,false);
@@ -3696,6 +3802,7 @@ function drawAuras(camX,camY){
       drawNodeNetwork(cx,cy,alpha,a.t,a.seed);
     } else if(a.kind==='shieldHollow'){ // utamo hollow: espaço deformado ORBITANDO, sem fenda central
       drawOrbitShards(cx,cy,alpha,a.t,a.seed);
+      hollowLens(cx,cy-8,18,alpha*0.7);
     } else if(a.kind==='iceArmor'||a.kind==='iceEnchant'){
       const al=Math.min(1,a.t*4,Math.max(0,a.dur-a.t));
       drawIcePlates(cx,cy,al,a.t,a.kind==='iceEnchant',KNIGHT.iceOn);
@@ -4575,7 +4682,8 @@ function castMas(id,cfg,opening){
   if(opening&&cfg.kind==='energy') chainLinks(tiles,player.px,player.py-0.4,{dur:1.3});
   if(opening&&cfg.kind==='hollow') suckParticles(player.px,player.py-0.3,16,el.parts,'voidmote',3.2);
   const impact=()=>{
-    if(opening){ addShake(4.6*CLASS_GRAMMAR[path].shake,0.28); addHitStop(0.045); } // tela treme = Conjurador
+    addShake(opening?(path==='arc'?3.8:4.6):2.6,opening?0.28:0.18);
+    if(opening) addHitStop(0.045);
     if(cfg.kind==='energy'){ // rede conectando o campo: malha terreno + mob->mob
       chainLinks(tiles,player.px,player.py-0.4,{dur:1.6});
       const meshMobs=aliveMobs().filter(r=>tiles.some(([x,y])=>x===r.x&&y===r.y));
@@ -4672,7 +4780,7 @@ function castSpell(id,opts={}){
   if(exhaustionOn&&(cooldowns[s.group]>0||(spellCds[id]||0)>0)){ return; }
   cooldowns[s.group]=s.cd; if(s.spellCd) spellCds[id]=s.spellCd; AUTO.manualT=Math.max(AUTO.manualT,0.55); // spell manual pausa o auto-attack e retoma
   castPoseT=path==='arc'?0.5:0.42; classStats.casts[path]++; nextCastSeed(); animStats.lastCastSeed=currentCastSeed; // mana infinita
-  lastCastKind={visStrike:'energy',visHur:'energy',visLux:'energy',vis:'energy',utamoVis:'energy',
+  lastCastKind={pMas:'holy',pHur:'holy',pHeal:'holy',visStrike:'energy',visHur:'energy',visLux:'energy',vis:'energy',utamoVis:'energy',
     frigo:'ice',frigoHur:'ice',granFrigo:'ice',masFrigo:'ice',tera:'earth',masTera:'earth',
     san:'holy',exura:'holy',utevoLux:'holy',flam:'fire',flamHur:'fire',masFlam:'fire',
     hollow:'hollow',hollowHur:'hollow',hollowBoom:'hollow',masHollow:'hollow',utamo:'hollow',
@@ -5958,7 +6066,7 @@ function onlineRoomLink(){
   try{ const u=new URL(location.href); u.searchParams.set('room',ONLINE.room);
     return u.toString(); }catch(e){ return location.href; } }
 // --- Transporte PubNub demo: publish HTTPS + subscribe long-poll ---
-function onlineChannel(){ return ONLINE_CHANNEL_PREFIX+ONLINE.room; }
+function onlineChannel(){ return ONLINE_CHANNEL_PREFIX+(areaId?areaId+'/':'')+ONLINE.room; }
 function onlineSend(obj){
   if(!ONLINE.connected&&obj.k!=='bye') return false;
   const gen=ONLINE.gen;
@@ -9255,7 +9363,21 @@ function sfx(kind){ if(!AC||!EXT.sound) return;
     case 'ice': tone(1600,2400,0.2,'sine',0.05); noiseHit(0.15,0.05,4000); break;
     case 'holy': tone(660,990,0.4,'sine',0.06); break;
     case 'energy': tone(1800,300,0.16,'sawtooth',0.05); break;
-    case 'hollow': tone(120,40,0.5,'sine',0.11); break;
+    case 'hollow': {
+      const t=AC.currentTime;
+      // Duas harmônicas em ascensão, ruptura e cauda subgrave.
+      for(const [start,peak,end,vol,type] of [[185,920,55,0.044,'sawtooth'],
+          [370,1850,86,0.035,'triangle'],[58,155,31,0.15,'sine']]){
+        const o=AC.createOscillator(), g=AC.createGain();
+        o.type=type; o.frequency.setValueAtTime(start,t);
+        o.frequency.exponentialRampToValueAtTime(peak,t+0.15);
+        o.frequency.exponentialRampToValueAtTime(end,t+0.39);
+        g.gain.setValueAtTime(0.001,t); g.gain.exponentialRampToValueAtTime(vol,t+0.15);
+        g.gain.exponentialRampToValueAtTime(0.0001,t+0.87);
+        o.connect(g).connect(AC.destination); o.start(t); o.stop(t+0.9);
+      }
+      setTimeout(()=>noiseHit(0.36,0.15,2100),150); break;
+    }
     case 'mort': tone(220,110,0.4,'triangle',0.07); break;
     case 'earth': noiseHit(0.3,0.11,350); break;
     case 'steel': noiseHit(0.12,0.09,3000); tone(2400,1800,0.08,'square',0.03); break;
@@ -9269,8 +9391,11 @@ function castPaladin(id,opening){
     player.hp+=heal; spawnAura('heal','#ffe97a',1.35);
     addFloat(player.px,player.py-0.9,'+'+heal,'#ffe97a'); sfx('heal'); return; }
   if(id==='pMas'){ const tiles=propagateTiles(squareTiles(player.x,player.y,2),player.x,player.y,2);
-    for(const [x,y] of tiles) if(typeof drawHolyCross==='function')
-      drawMagic(fxTop,()=>drawHolyCross((x-player.px)*0+player.px,player.py,0,0,0,0));
+    addShake(opening?3.6:2.4,0.24);
+    for(const [x,y] of tiles) if((x+y)%2===0 || (x===player.x&&y===player.y)){
+      const d=Math.hypot(x-player.x,y-player.y);
+      spawnHex(x,y,{r:d?0.63:1.35,dur:0.65,delay:d*0.085});
+    }
     hitTiles(id,tiles,40,75,'#ffe97a',{kind:'holy'}); sfx('holy'); return; }
   if(id==='pHur'){ const tiles=hurTiles([1,3,5,5]);
     hitTiles(id,tiles,30,55,'#ffe97a',{kind:'holy'}); sfx('arrow'); return; }
@@ -9849,7 +9974,7 @@ function epicImpactFx(x,y,kind,spellId){
       spawnResidue(Math.round(x+Math.cos(a)*2),Math.round(y+Math.sin(a)*2),kind,0.25); }
   if(kind==='holy') for(let i=0;i<5;i++){ const a=i/5*Math.PI*2;
     spawnHex(x+Math.cos(a)*1.8,y+Math.sin(a)*1.5,{r:1.15,dur:1.05}); }
-  addHitStop(0.05); addShake(2.4,0.3); // contido; other não treme (guards)
+  addHitStop(0.05); if(spellId==='kUlt') addShake(2.4,0.3); // MAS já treme no impacto
   EXT2.epicLog.push({spell:spellId,kind,at:gameTime,origin:effectOrigin});
   if(EXT2.epicLog.length>40) EXT2.epicLog.shift();
 }
@@ -10098,9 +10223,6 @@ function doSelfCast(id,epic){
     EXT2.currentSpell=null;
   }
   if(id==='pMas'){ // chuva de cruzes legível mesmo fora da abertura épica
-    for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.4;
-      spawnHex(player.px+Math.cos(a)*1.7,player.py+Math.sin(a)*1.4,
-        {r:1.05,dur:1.0,delay:i*0.07}); }
     spawnManifest('harmonicRing',player.px,player.py,{dur:1.1,scale:1.3});
   }
 }
@@ -10213,8 +10335,6 @@ function doRemoteCast(m,r,epic){
     EXT2.currentSpell=m.spell; EXT2.epicActive=epic?m.spell:null;
     withEffectOrigin('other',()=>_castSpell(m.spell));
     if(m.spell==='pMas') withEffectOrigin('other',()=>{
-      for(let i=0;i<5;i++){ const a=i/5*Math.PI*2+0.4;
-        spawnHex(cx+Math.cos(a)*1.7,cy+Math.sin(a)*1.4,{r:1.05,dur:1.0,delay:i*0.07}); }
       spawnManifest('harmonicRing',cx,cy,{dur:1.1,scale:1.3});
     });
     if(m.spell==='kUlt'){ // estátua remota já desenhada; explosão visual em 3s
