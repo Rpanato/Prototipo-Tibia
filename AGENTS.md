@@ -56,3 +56,5 @@ porque qualquer erro lá quebra o link que os sócios abrem no celular.
   frame drop. Poucos sprites grandes por spell, não milhares pequenos.
 - Não "melhore" o que não foi pedido. Ideia guardada sem implementar
   só entra quando o Rafael mandar implementar. A última palavra é dele.
+
+- Mapa original Baiak em `mapa-original/`: Styller.otbm em partes base64 (ver README da pasta), styller-spawn.xml, styller-house.xml, items.xml e items.otb.b64. O jogo usa src/map-data.json e src/areas.json.
