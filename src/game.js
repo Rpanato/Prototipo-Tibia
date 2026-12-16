@@ -156,6 +156,7 @@ function setPath(p){
   if(typeof updateKnightUI==='function') updateKnightUI();
   document.getElementById('msg').textContent=''; // silêncio visual: a cena fala
   if(typeof buildButtons==='function') buildButtons();
+  if(typeof updateMountSpeed==='function') updateMountSpeed();
 }
 
 const DIRS = { north: [0,-1,0], east: [1,0,1], south: [0,1,2], west: [-1,0,3] };
@@ -5144,10 +5145,21 @@ const OUTFITS={
     {id:'fardamento',name:'Fardamento de Campanha',pampa:true},
   ],
 };
+// Montarias Frost Dragon (board): sprite completo com cavaleiro na sela,
+// 3 variantes x 4 direções. mount fica no estado do outfit (sincroniza
+// online dentro de outfit.mount; cliente antigo ignora e vê a pé).
+const MOUNTS=[
+  {id:'none',name:'Sem montaria'},
+  {id:'frost',name:'Frost Dragon',row:0},
+  {id:'frost-prata',name:'Frost Dragon Prata',row:1},
+  {id:'frost-dourado',name:'Frost Dragon Dourado',row:2},
+];
+const MOUNT_IDS=MOUNTS.map(m=>m.id);
+function mountDef(id){ return MOUNTS.find(m=>m.id===id)||MOUNTS[0]; }
 const OUTFIT_DEFAULTS={
-  knight:{outfit:'recruta',sex:'m',element:'classico',addon1:false,addon2:true,addon3:false,colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
-  arc:{outfit:'arcanista',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,colors:{head:'#2b1d12',primary:'#24407e',secondary:'#3f6fd8',detail:'#7fd4ff'}},
-  conj:{outfit:'conjurador',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,colors:{head:'#1c1410',primary:'#7e1f16',secondary:'#c0392b',detail:'#ffb35c'}},
+  knight:{outfit:'recruta',sex:'m',element:'classico',addon1:false,addon2:true,addon3:false,mount:'none',colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
+  arc:{outfit:'arcanista',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,mount:'none',colors:{head:'#2b1d12',primary:'#24407e',secondary:'#3f6fd8',detail:'#7fd4ff'}},
+  conj:{outfit:'conjurador',sex:'m',element:'classico',addon1:false,addon2:false,addon3:false,mount:'none',colors:{head:'#1c1410',primary:'#7e1f16',secondary:'#c0392b',detail:'#ffb35c'}},
 };
 // Skins por elemento (mago arc/conj + San do paladin): paleta sugerida e
 // labels dos Addon 1/2/3. Espelha drawPixelChar.ELEMENT_SKINS (pixel-char.js);
@@ -5194,6 +5206,7 @@ function outfitState(p){ p=p||path;
   // viram 'classico' sem trocar outfit/cores/addons que já tinham.
   st.element=outfitElementOf(p,st.outfit);
   st.sex=st.sex==='f'?'f':'m';
+  if(!MOUNT_IDS.includes(st.mount)) st.mount='none';
   st.addon1=!!st.addon1; st.addon2=!!st.addon2; st.addon3=!!st.addon3;
   const baseColors=(st.element!=='classico'&&!st.colors)
     ? ELEMENT_OUTFITS[st.element].colors : OUTFIT_DEFAULTS[p].colors;
@@ -5295,6 +5308,9 @@ function openOutfit(){
   return true; }
 function closeOutfit(apply){
   if(apply&&outfitUI.draft){ prefs.outfits[path]=JSON.parse(JSON.stringify(outfitUI.draft));
+    for(const vp of Object.keys(OUTFITS)) // montaria vale pra todas as vocações
+      if(prefs.outfits[vp]) prefs.outfits[vp].mount=outfitUI.draft.mount||'none';
+    if(typeof updateMountSpeed==='function') updateMountSpeed();
     savePrefs(); if(typeof updateHud==='function') updateHud();
     if(typeof onlineBroadcastState==='function') onlineBroadcastState(); }
   outfitUI.open=false; worldPaused=false; outfitUI.draft=null;
@@ -5322,6 +5338,10 @@ function outfitCycle(delta){ const list=OUTFITS[path];
   const i=list.findIndex(o=>o.id===outfitUI.draft.outfit);
   outfitApplySelection(path,outfitUI.draft,
     list[(i+delta+list.length)%list.length].id,false); syncOutfitUI(); }
+function mountCycle(delta){ if(!outfitUI.draft) return;
+  const i=MOUNT_IDS.indexOf(outfitUI.draft.mount||'none');
+  outfitUI.draft.mount=MOUNT_IDS[(i+delta+MOUNT_IDS.length)%MOUNT_IDS.length];
+  syncOutfitUI(); }
 function outfitSelectElement(element){ if(!outfitUI.draft) return;
   const id=element==='classico' ? OUTFITS[path][0].id
     : outfitIdForElement(path,element);
@@ -5331,6 +5351,10 @@ function syncOutfitUI(){
   const d=outfitUI.draft; if(!d) return;
   const name=document.getElementById('outfit-name');
   if(name) name.textContent=outfitDef(path,d).name;
+  const mName=document.getElementById('outfit-mount-name');
+  if(mName) mName.textContent=mountDef(d.mount).name;
+  const mChk=document.getElementById('outfit-mount');
+  if(mChk) mChk.checked=!!d.mount&&d.mount!=='none';
   const a1=document.getElementById('outfit-addon1'), a2=document.getElementById('outfit-addon2'),
         a3=document.getElementById('outfit-addon3');
   if(a1) a1.checked=!!d.addon1; if(a2) a2.checked=!!d.addon2; if(a3) a3.checked=!!d.addon3;
@@ -5393,7 +5417,9 @@ function drawOutfitPreview(){
     walkPhase:outfitUI.movement?(t*1.6)%1:0,hp:player.maxHp};
   const prevCtx=ctx, prevPath=path;
   outfitOverride={path,state:outfitUI.draft};
-  try{ ctx=g; g.save(); g.translate(W/2-64,H-164); g.scale(2,2); // sprite centrado: pés ~H-36, margem nas 4 direções/Movement
+  try{ ctx=g; g.save(); const mounted=outfitUI.draft&&outfitUI.draft.mount&&outfitUI.draft.mount!=='none';
+    if(mounted){ g.translate(W/2-64,H-150); g.scale(1.35,1.35); }
+    else { g.translate(W/2-64,H-164); g.scale(2,2); } // sprite centrado: pés ~H-36, margem nas 4 direções/Movement
     // Knight: preview usa mastery/weapon atuais (outfit não força estilo)
     if(path==='knight') drawKnight(fake,16,34,0);
     else if(path==='paladin'&&typeof drawPaladin==='function') drawPaladin(fake,16,34,0);
@@ -5433,7 +5459,7 @@ function buildOutfitUI(){
   on('outfit-next',()=>outfitCycle(1));
   on('outfit-rot-left',()=>{ outfitUI.dir=(outfitUI.dir+3)%4; });
   on('outfit-rot-right',()=>{ outfitUI.dir=(outfitUI.dir+1)%4; });
-  on('outfit-mount-prev',()=>{}); on('outfit-mount-next',()=>{});
+  on('outfit-mount-prev',()=>mountCycle(-1)); on('outfit-mount-next',()=>mountCycle(1));
   for(const tab of ['head','primary','secondary','detail'])
     on('outfit-tab-'+tab,()=>{ outfitUI.tab=tab; syncOutfitUI(); });
   const chk=(id,fn)=>{ const el=document.getElementById(id);
@@ -5448,7 +5474,7 @@ function buildOutfitUI(){
   chk('outfit-floor',v=>{ outfitUI.showFloor=v; });
   chk('outfit-only-mine',v=>{ outfitUI.onlyMine=v; });
   chk('outfit-only-mounts',v=>{ outfitUI.onlyMounts=v; });
-  chk('outfit-mount',()=>{});
+  chk('outfit-mount',v=>{ if(outfitUI.draft){ outfitUI.draft.mount=v?'frost':'none'; syncOutfitUI(); } });
 }
 buildOutfitUI();
 
@@ -5985,6 +6011,7 @@ function onlineLocalState(){
     outfit:{outfit:st.outfit,element:st.element||'classico',
       sex:st.sex==='f'?'f':'m',
       addon1:!!st.addon1,addon2:!!st.addon2,addon3:!!st.addon3,
+      mount:MOUNT_IDS.includes(st.mount)?st.mount:'none',
       colors:{...st.colors}},
     x:+player.px.toFixed(2),y:+player.py.toFixed(2),dir:player.dir,
     moving:!!player.moving,ts:Date.now()}; }
@@ -6017,6 +6044,7 @@ function onlineSanitizeState(m){
     ice:!!m.ice,
     outfit:{outfit:outfitId,element,sex:o.sex==='f'?'f':'m',
       addon1:addons.addon1,addon2:addons.addon2,addon3:addons.addon3,
+      mount:MOUNT_IDS.includes(o.mount)?o.mount:'none',
       colors:{head:col(oc.head),primary:col(oc.primary),
         secondary:col(oc.secondary),detail:col(oc.detail)}},
     tx:num(m.x,0,MAP.w-1,player.px),ty:num(m.y,0,MAP.h-1,player.py),
@@ -9305,7 +9333,7 @@ OUTFITS.paladin=[{id:'paladino',name:'Paladin'},{id:'cruzado',name:'Cruzado'},
   {id:'pilcha',name:'Pilcha do Pampa',pampa:true},
   {id:'fardamento',name:'Fardamento de Campanha',pampa:true}];
 OUTFIT_DEFAULTS.paladin={outfit:'paladino',sex:'m',element:'classico',
-  addon1:false,addon2:false,addon3:false,extras:[],
+  addon1:false,addon2:false,addon3:false,extras:[],mount:'none',
   colors:{head:'#3a2a16',primary:'#e8dcc0',secondary:'#b8860b',detail:'#ffe97a'}};
 const EXTRA_ADDONS={knight:[], // board do Knight: sem extras (addons 1/2/3 são o visual)
   arc:[['pointyhat','Chapéu pontudo'],['orbs','Orbes orbitando'],['starcloak','Manto estrelado']],
@@ -9773,19 +9801,69 @@ function drawPampa(c,sx,sy,castK,p){
     ctx.fillStyle='#1c1c20'; ctx.fillRect(-14,-50,28,6); }
   ctx.restore();
   return true; }
+// --- Montarias Frost Dragon: sprite da board (com cavaleiro), grande
+// (>1 sqm), asas/cauda por fatias, bob ao andar, respiração idle. ---
+let frostSheet=null,frostReady=false;
+if(typeof Image!=='undefined'&&typeof window!=='undefined'&&window.FROST_SHEET_DATA_URI){
+  frostSheet=new Image();
+  frostSheet.onload=()=>{ frostReady=true; };
+  frostSheet.src=window.FROST_SHEET_DATA_URI;
+  if(frostSheet.complete&&frostSheet.naturalWidth) frostReady=true; }
+function activeMount(p){ try{ const st=activeOutfit(p);
+  return (st&&MOUNT_IDS.includes(st.mount)&&st.mount!=='none')?st.mount:null;
+  }catch(e){ return null; } }
+function updateMountSpeed(){ player.speed=activeMount(path)?5.6:4.6; return player.speed; }
+function drawMount(c,sx,sy,castK,p){
+  const mount=activeMount(p); if(!mount) return false;
+  const row=mountDef(mount).row, col=PAMPA_COL[c.dir]||0;
+  const CW=160,CH=160,ox=col*CW,oy=row*CH;
+  const H=86,W=86; // montaria Tibia: bem maior que 1 sqm (32px)
+  const t=(typeof gameTime==='number'?gameTime:c.animT)||0;
+  const moving=!!c.moving, ph=c.walkPhase*Math.PI*2;
+  const swing=Math.max(0,(typeof attackSwing==='function'&&c===player)?attackSwing():0);
+  const act=Math.max(castK||0,swing);
+  const bob=moving?Math.abs(Math.sin(ph))*3.2:Math.sin(t*1.9)*0.9;
+  const breathe=moving?1:1+Math.sin(t*1.9)*0.016;
+  const flap=moving?Math.sin(ph*1.0)*0.05:Math.sin(t*1.9)*0.02; // asas
+  const tail=moving?Math.sin(ph-1.1)*2.2:Math.sin(t*1.4)*0.8;
+  const lunge=act*4;
+  const fx=[0,1,0,-1][c.dir]||0, fy=[-1,0,1,0][c.dir]||0;
+  ctx.save();
+  ctx.translate(sx+16+fx*lunge,sy+32-bob+fy*lunge*0.5);
+  ctx.scale(1+flap*0.4,breathe);
+  if(frostReady&&frostSheet){
+    ctx.imageSmoothingEnabled=true;
+    const split=0.58, sh=CH*split, dh=H*split;
+    // corpo/cauda/pata (fatia inferior) com balanço atrasado
+    ctx.drawImage(frostSheet,ox,oy+sh-8,CW,CH-sh+8,
+      -W/2+tail*0.4,-H+dh-2,W,H-dh+2);
+    // asas/cabeça/cavaleiro (fatia superior) batendo
+    ctx.save(); ctx.rotate(flap*0.35);
+    ctx.drawImage(frostSheet,ox,oy,CW,sh,-W/2,-H,W,dh);
+    ctx.restore();
+  } else { // fallback enquanto carrega
+    ctx.fillStyle='#bfe3f5'; ctx.beginPath();
+    ctx.ellipse(0,-26,30,20,0,0,7); ctx.fill();
+    ctx.fillStyle='#7fb8d8'; ctx.fillRect(-38,-52,20,26); ctx.fillRect(18,-52,20,26); }
+  ctx.restore();
+  return true; }
 const _drawMageGeo=drawMage,_drawKnightGeo=drawKnight;
 drawMage=function(c,sx,sy,castK){
+  if(activeMount(path)) return drawMount(c,sx,sy,castK,path);
   if(isPampaOutfit(path)) return drawPampa(c,sx,sy,castK,path);
   if(typeof drawPixelChar==='function') drawPixelChar(ctx,pixelOpts(c,sx,sy,castK,path));
   else _drawMageGeo(c,sx,sy,castK); };
 drawKnight=function(c,sx,sy,castK){
+  if(activeMount('knight')) return drawMount(c,sx,sy,castK,'knight');
   if(isPampaOutfit('knight')) return drawPampa(c,sx,sy,castK,'knight');
   if(typeof drawPixelChar==='function') drawPixelChar(ctx,pixelOpts(c,sx,sy,castK,'knight'));
   else _drawKnightGeo(c,sx,sy,castK); };
 const _drawPaladinBase=drawPaladin;
 drawPaladin=function(c,sx,sy,castK){
+  if(activeMount('paladin')) return drawMount(c,sx,sy,castK,'paladin');
   if(isPampaOutfit('paladin')) return drawPampa(c,sx,sy,castK,'paladin');
   return _drawPaladinBase(c,sx,sy,castK); };
+updateMountSpeed();
 extHud();
 
 
@@ -10709,7 +10787,7 @@ window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,s
   ICE_STATS,drawIceShard,drawIceEruption,drawIceRing,drawIceFan,drawIceChainLink,
   drawIceMist,drawIceSparks,iceGrow,iceCountScale,iceFrameBudget,drawIcePlates,drawKnightWeapon,
   drawHolyCross,drawHollowCore,drawWhiteLion,drawFurTufts,drawArmorPlate,drawCrystalOrnament,AUTO,updateAutoAttack,attackSwing,performKnightAutoAttack,performMageAutoAttack,OUTFITS,OUTFIT_PALETTE,ELEMENT_OUTFITS,ELEMENT_IDS,outfitState,outfitDef,outfitElementOf,outfitIdForElement,openOutfit,closeOutfit,outfitCycle,outfitSelectElement,syncOutfitUI,drawOutfitPreview,drawMage,longPressStart,longPressMove,longPressCancel,get outfitUI(){return outfitUI},get worldPaused(){return worldPaused},get longPress(){return longPress},LONG_PRESS_MS,drawSteelArc,drawFlameRibbon,drawIgniteSeal,drawLeafSeal,drawVine,drawStonePlate,drawPhoenix,drawWorldTree,
-  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,OUTFITS,drawPampa,isPampaOutfit,outfitState,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie,EXT2,EPIC_SPELLS,setOtherSpells,
+  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,OUTFITS,drawPampa,isPampaOutfit,MOUNTS,MOUNT_IDS,mountDef,activeMount,drawMount,mountCycle,updateMountSpeed,outfitState,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie,EXT2,EPIC_SPELLS,setOtherSpells,
   renderRemoteCast,pkSpellHit,playerProxy,pkPlayers,mobSnapshotMsg,mobFullMsg,
   applyMobSnapshot,applyMobFull,electedHostId,isMobHost,epicSfx,epicChargeFx,
   epicImpactFx,mobUid,ensureMobNet,hitTiles,knightHitTiles,updateRotworm,
