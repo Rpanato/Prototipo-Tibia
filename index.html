@@ -160,6 +160,12 @@
   .outfit-checks label{display:flex;gap:6px;align-items:center;background:#2c2c30;border:1px solid #555;
     border-radius:4px;padding:5px 6px;cursor:pointer}
   .outfit-checks input{width:16px;height:16px;flex:none}
+  .outfit-checks label span{min-width:0;overflow-wrap:anywhere}
+  .outfit-sex{display:none;gap:5px;align-items:center;min-width:0}
+  .outfit-sex>span{flex:none;font-size:12px}
+  .outfit-sex button{flex:1;min-width:0;height:30px;min-height:30px;padding:2px 1px;
+    font-size:11.5px;background:#2c2c30;border-color:#666;color:#ddd;white-space:nowrap;overflow:hidden}
+  .outfit-sex button.active{background:#55565c;color:#fff;outline:1px solid #fff;outline-offset:-1px}
   .outfit-preview-wrap{position:relative}
   #outfit-preview{width:100%;aspect-ratio:1;display:block;border:2px solid #19191c;background:#8d8d94}
   .outfit-rot{position:absolute;bottom:4px;width:34px;height:30px;min-height:30px;font-size:15px;
@@ -269,8 +275,14 @@
       <label><input type="checkbox" id="outfit-only-mine"> Only my Outfits</label>
       <label><input type="checkbox" id="outfit-only-mounts"> Only my Mounts</label>
       <div class="menu-label">Configure:</div>
-      <label><input type="checkbox" id="outfit-addon1"> Addon 1</label>
-      <label><input type="checkbox" id="outfit-addon2"> Addon 2</label>
+      <label><input type="checkbox" id="outfit-addon1"> <span id="outfit-addon1-label">Addon 1</span></label>
+      <label><input type="checkbox" id="outfit-addon2"> <span id="outfit-addon2-label">Addon 2</span></label>
+      <label id="outfit-addon3-row" style="display:none"><input type="checkbox" id="outfit-addon3"> <span id="outfit-addon3-label">Addon 3</span></label>
+      <div class="outfit-sex" id="outfit-sex-row">
+        <span>Sexo:</span>
+        <button type="button" id="outfit-sex-m" aria-pressed="true">♂ Masc</button>
+        <button type="button" id="outfit-sex-f" aria-pressed="false">♀ Fem</button>
+      </div>
       <label><input type="checkbox" id="outfit-mount" disabled> Mount</label>
     </div>
     <div>
@@ -5425,12 +5437,12 @@ function contactShadow(cx,cy,w,alpha=0.42){
 // persistido nas prefs. Desenho procedural a partir das referências (board
 // Knight + tela clássica), nenhum asset copiado.
 const OUTFITS={
+  // Knight pela board: base Recruta (masc/fem) ou Veterano completo;
+  // Addon 1 One-Hand / Addon 2 Shield / Addon 3 Two-Hand combináveis e a
+  // variante por weapon skill (sword/axe/club) vêm do estado, não do outfit.
   knight:[
-    {id:'recruta',name:'Recruta de Krimhorn',mastery:'shield',helmet:'none',fur:true},
-    {id:'dual',name:'Dual Wield',mastery:'onehand',helmet:'open',fur:true},
-    {id:'guardian',name:'Guardian',mastery:'shield',helmet:'closed',fur:true,shieldBack:true},
-    {id:'executioner',name:'Executioner',mastery:'twohand',helmet:'war',fur:true,crystals:true},
-    {id:'veterano',name:'Veterano da Vanguarda',mastery:'shield',helmet:'crown',fur:true,shieldBack:true,crystals:true},
+    {id:'recruta',name:'Recruta de Krimhorn'},
+    {id:'veterano',name:'Veterano da Vanguarda'},
   ],
   arc:[
     {id:'arcanista',name:'Arcanista',hood:false},
@@ -5444,7 +5456,7 @@ const OUTFITS={
   ],
 };
 const OUTFIT_DEFAULTS={
-  knight:{outfit:'guardian',addon1:true,addon2:true,colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
+  knight:{outfit:'recruta',sex:'m',addon1:false,addon2:true,addon3:false,colors:{head:'#4a3520',primary:'#3d6d99',secondary:'#4c3a28',detail:'#d9b96a'}},
   arc:{outfit:'arcanista',addon1:false,addon2:false,colors:{head:'#2b1d12',primary:'#24407e',secondary:'#3f6fd8',detail:'#7fd4ff'}},
   conj:{outfit:'conjurador',addon1:false,addon2:false,colors:{head:'#1c1410',primary:'#7e1f16',secondary:'#c0392b',detail:'#ffb35c'}},
 };
@@ -5455,11 +5467,21 @@ const OUTFIT_PALETTE=(()=>{ const out=[];
     out.push(`hsl(${h|0},${row===0?18:72}%,${l}%)`); }
   for(let i=0;i<19;i++){ const l=96-i*5; out.push(`hsl(0,0%,${l}%)`); }
   return out; })();
+// outfits antigos do Knight viram Recruta + addon correspondente ligado
+// (toggles de addon que o jogador já tinha são preservados)
+const KNIGHT_LEGACY_OUTFITS={dual:'addon1',guardian:'addon2',executioner:'addon3'};
 function outfitState(p){ p=p||path;
   if(!prefs.outfits) prefs.outfits={};
   if(!prefs.outfits[p]) prefs.outfits[p]=JSON.parse(JSON.stringify(OUTFIT_DEFAULTS[p]));
   const st=prefs.outfits[p];
+  if(p==='knight'){
+    const legacy=KNIGHT_LEGACY_OUTFITS[st.outfit];
+    if(legacy){ st[legacy]=true; st.outfit='recruta'; }
+    delete st.extras; // extras antigos conflitam com a board do Knight
+  }
   if(!OUTFITS[p].some(o=>o.id===st.outfit)) st.outfit=OUTFIT_DEFAULTS[p].outfit;
+  st.sex=st.sex==='f'?'f':'m';
+  st.addon1=!!st.addon1; st.addon2=!!st.addon2; st.addon3=!!st.addon3;
   st.colors={...OUTFIT_DEFAULTS[p].colors,...(st.colors||{})};
   return st; }
 function outfitDef(p,st){ return OUTFITS[p].find(o=>o.id===(st||outfitState(p)).outfit)||OUTFITS[p][0]; }
@@ -5573,8 +5595,22 @@ function syncOutfitUI(){
   const d=outfitUI.draft; if(!d) return;
   const name=document.getElementById('outfit-name');
   if(name) name.textContent=outfitDef(path,d).name;
-  const a1=document.getElementById('outfit-addon1'), a2=document.getElementById('outfit-addon2');
-  if(a1) a1.checked=!!d.addon1; if(a2) a2.checked=!!d.addon2;
+  const a1=document.getElementById('outfit-addon1'), a2=document.getElementById('outfit-addon2'),
+        a3=document.getElementById('outfit-addon3');
+  if(a1) a1.checked=!!d.addon1; if(a2) a2.checked=!!d.addon2; if(a3) a3.checked=!!d.addon3;
+  const isKnight=path==='knight';
+  const labels=isKnight?['Addon 1 · One-Hand','Addon 2 · Shield','Addon 3 · Two-Hand']
+                       :['Addon 1','Addon 2','Addon 3'];
+  labels.forEach((txt,i)=>{ const sp=document.getElementById('outfit-addon'+(i+1)+'-label');
+    if(sp) sp.textContent=txt; });
+  const a3row=document.getElementById('outfit-addon3-row');
+  if(a3row&&a3row.style) a3row.style.display=isKnight?'flex':'none';
+  const sexRow=document.getElementById('outfit-sex-row');
+  if(sexRow&&sexRow.style) sexRow.style.display=isKnight?'flex':'none';
+  for(const sx of ['m','f']){ const b=document.getElementById('outfit-sex-'+sx);
+    if(!b) continue;
+    if(b.classList) b.classList.toggle('active',(d.sex==='f'?'f':'m')===sx);
+    if(b.setAttribute) b.setAttribute('aria-pressed',String((d.sex==='f'?'f':'m')===sx)); }
   for(const tab of ['head','primary','secondary','detail']){
     const b=document.getElementById('outfit-tab-'+tab);
     if(b&&b.classList) b.classList.toggle('active',outfitUI.tab===tab); }
@@ -5599,16 +5635,14 @@ function drawOutfitPreview(){
     moving:outfitUI.movement,moveT:outfitUI.movement?1:0,
     walkPhase:outfitUI.movement?(t*1.6)%1:0,hp:player.maxHp};
   const prevCtx=ctx, prevPath=path;
-  const prevMastery=KNIGHT.mastery;
   outfitOverride={path,state:outfitUI.draft};
   try{ ctx=g; g.save(); g.translate(W/2-64,H-164); g.scale(2,2); // sprite centrado: pés ~H-36, margem nas 4 direções/Movement
-    if(path==='knight'){ const def=outfitDef(path,outfitUI.draft);
-      if(def.mastery) KNIGHT.mastery=def.mastery;
-      drawKnight(fake,16,34,0); }
+    // Knight: preview usa mastery/weapon atuais (outfit não força estilo)
+    if(path==='knight') drawKnight(fake,16,34,0);
     else if(path==='paladin'&&typeof drawPaladin==='function') drawPaladin(fake,16,34,0);
     else drawMage(fake,16,34,0);
     g.restore();
-  } finally { ctx=prevCtx; path=prevPath; KNIGHT.mastery=prevMastery; outfitOverride=null; }
+  } finally { ctx=prevCtx; path=prevPath; outfitOverride=null; }
 }
 function outfitPreviewLoop(){ if(!outfitUI.open) return;
   drawOutfitPreview();
@@ -5638,6 +5672,9 @@ function buildOutfitUI(){
     if(el) el.addEventListener('change',()=>fn(!!el.checked)); };
   chk('outfit-addon1',v=>{ if(outfitUI.draft) outfitUI.draft.addon1=v; });
   chk('outfit-addon2',v=>{ if(outfitUI.draft) outfitUI.draft.addon2=v; });
+  chk('outfit-addon3',v=>{ if(outfitUI.draft) outfitUI.draft.addon3=v; });
+  for(const sx of ['m','f'])
+    on('outfit-sex-'+sx,()=>{ if(outfitUI.draft){ outfitUI.draft.sex=sx; syncOutfitUI(); } });
   chk('outfit-movement',v=>{ outfitUI.movement=v; });
   chk('outfit-show',v=>{ outfitUI.showOutfit=v; });
   chk('outfit-floor',v=>{ outfitUI.showFloor=v; });
@@ -5742,7 +5779,8 @@ function drawKnight(c,sx,sy,castK){
   const swing=AUTO.animT>0?attackSwing():(castK>0?Math.sin(castK*Math.PI):0);
   const enchant=KNIGHT.iceOn, two=KNIGHT.mastery==='twohand',
         shieldM=KNIGHT.mastery==='shield', one=KNIGHT.mastery==='onehand';
-  const ost=activeOutfit('knight'), odef=outfitDef('knight',ost), oc=ost.colors;
+  const ost=activeOutfit('knight'), oc=ost.colors;
+  const veterano=ost.outfit==='veterano'; // completo: elmo-coroa, cristais, escudo nas costas
   ctx.save();
   ctx.translate(cx,feet); ctx.rotate(c.lean*0.08);
   // capa de peles do norte (atrás, vento único)
@@ -5765,7 +5803,7 @@ function drawKnight(c,sx,sy,castK){
   ctx.fillStyle='#1d2c3e';
   ctx.fillRect(-9,-2+Math.max(0,step)*0.4,8,3); ctx.fillRect(1,-2+Math.max(0,-step)*0.4,8,3);
   // escudo de Krimhorn nas costas (Guardian · addon Guardião de Krimhorn) de costas/lado
-  if((shieldM||odef.shieldBack||ost.addon2)&&back) drawKrimhornShield(0,-21,ost.addon2?1.34:1.16);
+  if((shieldM||veterano||ost.addon2)&&back) drawKrimhornShield(0,-21,ost.addon2?1.34:1.16);
   // torso: armadura azul-gelo / aço congelado
   const tg=ctx.createLinearGradient(-11,-34,11,-12);
   tg.addColorStop(0,shade(oc.primary,0.35)); tg.addColorStop(0.45,oc.primary); tg.addColorStop(1,shade(oc.primary,-0.45));
@@ -5786,7 +5824,7 @@ function drawKnight(c,sx,sy,castK){
   ctx.strokeStyle='rgba(230,248,255,0.75)'; ctx.lineWidth=1.4; // veio de gelo no peito
   ctx.beginPath(); ctx.moveTo(0,-32); ctx.lineTo(-2,-24); ctx.lineTo(2,-19); ctx.lineTo(0,-14); ctx.stroke();
   ctx.fillStyle=enchant?'#eafaff':oc.detail; // cristal aceso só com gelo ativo
-  const cr=(two||odef.crystals)?5:3.2; // cristal maior no Executioner/Veterano
+  const cr=(two||veterano||ost.addon3)?5:3.2; // cristal maior no Two-Hand/Veterano
   ctx.beginPath(); ctx.moveTo(0,-29-cr); ctx.lineTo(cr*0.7,-25); ctx.lineTo(0,-21+cr*0.4);
   ctx.lineTo(-cr*0.7,-25); ctx.closePath(); ctx.fill();
   // cinto + correias/troféus (Dual Wield · addon Domínio das Armas de Uma Mão)
@@ -5821,12 +5859,12 @@ function drawKnight(c,sx,sy,castK){
       drawArmorPlate(sgn*(11+layer*1.1),-34.5+layer*3.1,pw*1.55-layer*1.6,6.4,
         shade(oc.primary,0.22-layer*0.16),oc.detail); }
     drawFurTufts(sgn*11.5,-37.5,pw*1.7,2,sgn*3+5,0.96); // pele branca sobre a ombreira
-    if(two||odef.crystals||ost.addon2){ // ADDON 2: cristais maiores nas ombreiras
+    if(two||veterano||ost.addon2||ost.addon3){ // cristais maiores nas ombreiras (Shield/Two-Hand/Veterano)
       drawCrystalOrnament(sgn*14.5,-39,13,sgn*0.42,enchant,sgn*7+40);
       drawCrystalOrnament(sgn*10.5,-40,8.5,sgn*0.16,enchant,sgn*11+44); }
   }
-  // cabeça: sem capacete na base; Executioner (Executor do Exílio) = capacete de guerra
-  if(two||odef.helmet==='war'||odef.helmet==='closed'||odef.helmet==='crown'){
+  // cabeça: Recruta base sem capacete; Addon 3/Veterano = capacete de guerra
+  if(two||veterano||ost.addon3){
     const hg=ctx.createLinearGradient(-7,-48,7,-34);
     hg.addColorStop(0,shade(oc.primary,0.4)); hg.addColorStop(1,shade(oc.primary,-0.4));
     ctx.fillStyle=hg; ctx.strokeStyle='rgba(10,22,38,0.9)';
@@ -5840,7 +5878,7 @@ function drawKnight(c,sx,sy,castK){
     drawArmorPlate(0,-43.5,13,7,oc.primary,oc.detail);
     ctx.strokeStyle='rgba(230,248,255,0.8)'; ctx.lineWidth=1.2;
     ctx.beginPath(); ctx.moveTo(-7,-37.5); ctx.lineTo(7,-37.5); ctx.stroke();
-    if(odef.helmet==='crown'){ // coroa de cristais do Veterano
+    if(veterano){ // coroa de cristais do Veterano
       for(let i=-2;i<=2;i++) drawCrystalOrnament(i*3.6,-46.5,9+ (2-Math.abs(i))*3.4,i*0.16,true,50+i*3); }
     else drawCrystalOrnament(0,-46.5,two?11:8.5,0,enchant,47); // cristal frontal
     if(!back){ ctx.fillStyle='#0e1c2c'; ctx.fillRect(-5,-39,10,2.4);
@@ -5850,8 +5888,9 @@ function drawKnight(c,sx,sy,castK){
     ctx.beginPath(); ctx.arc(0,-39.5,6.4,0,7); ctx.fill();
     ctx.fillStyle=oc.head; // cabelo/barba do norte
     ctx.beginPath(); ctx.arc(0,-41.5,6.4,Math.PI*0.95,Math.PI*2.05); ctx.fill();
-    if(!back){ ctx.fillStyle=oc.head;
-      ctx.beginPath(); ctx.ellipse(0,-35.6,4.6,3.2,0,0,Math.PI); ctx.fill();
+    if(!back&&ost.sex!=='f'){ ctx.fillStyle=oc.head; // barba só no masc (fallback geométrico)
+      ctx.beginPath(); ctx.ellipse(0,-35.6,4.6,3.2,0,0,Math.PI); ctx.fill(); }
+    if(!back){
       ctx.fillStyle='#1c1410'; ctx.fillRect(-3.4,-40,1.6,1.6); ctx.fillRect(1.8,-40,1.6,1.6); }
   }
   // gola de pele
@@ -6175,7 +6214,8 @@ function onlineLocalState(){
   const st=outfitState(path);
   return {v:1,k:'state',id:ONLINE.id,name:ONLINE.name,join:ONLINE.joinTs,
     path,mastery:KNIGHT.mastery,weapon:KNIGHT.weapon,ice:!!KNIGHT.iceOn,
-    outfit:{outfit:st.outfit,addon1:!!st.addon1,addon2:!!st.addon2,
+    outfit:{outfit:st.outfit,sex:st.sex==='f'?'f':'m',
+      addon1:!!st.addon1,addon2:!!st.addon2,addon3:!!st.addon3,
       colors:{...st.colors}},
     x:+player.px.toFixed(2),y:+player.py.toFixed(2),dir:player.dir,
     moving:!!player.moving,ts:Date.now()}; }
@@ -6189,14 +6229,19 @@ function onlineSanitizeState(m){
   const col=v=>typeof v==='string'&&/^(#[0-9a-f]{6}|hsl\(\d{1,3},\d{1,3}%,\d{1,3}%\))$/i.test(v)
     ?v:'#888888';
   const o=(m.outfit&&typeof m.outfit==='object')?m.outfit:{};
-  const outfitId=OUTFITS[p].some(x=>x.id===o.outfit)?o.outfit:OUTFITS[p][0].id;
+  let outfitId=OUTFITS[p].some(x=>x.id===o.outfit)?o.outfit:OUTFITS[p][0].id;
+  const addons={addon1:!!o.addon1,addon2:!!o.addon2,addon3:!!o.addon3};
+  if(p==='knight'){ // cliente antigo: dual/guardian/executioner -> recruta+addon
+    const legacy=KNIGHT_LEGACY_OUTFITS[o.outfit];
+    if(legacy){ outfitId='recruta'; addons[legacy]=true; } }
   const oc=(o.colors&&typeof o.colors==='object')?o.colors:{};
   return {id:m.id,name:onlineCleanText(m.name,16)||'Jogador',
     join:num(m.join,0,9e15,Date.now()),path:p,
     mastery:['onehand','shield','twohand'].includes(m.mastery)?m.mastery:'shield',
     weapon:['sword','axe','club'].includes(m.weapon)?m.weapon:'sword',
     ice:!!m.ice,
-    outfit:{outfit:outfitId,addon1:!!o.addon1,addon2:!!o.addon2,
+    outfit:{outfit:outfitId,sex:o.sex==='f'?'f':'m',
+      addon1:addons.addon1,addon2:addons.addon2,addon3:addons.addon3,
       colors:{head:col(oc.head),primary:col(oc.primary),
         secondary:col(oc.secondary),detail:col(oc.detail)}},
     tx:num(m.x,0,MAP.w-1,player.px),ty:num(m.y,0,MAP.h-1,player.py),
@@ -6887,7 +6932,9 @@ requestAnimationFrame(loop);
  *     x, y,                // âncora nos PÉS, centro (ex.: sx+16, sy+30)
  *     scale: 1,            // 1 = tamanho de jogo; inteiro no preview (3,4...)
  *     colors: {head, primary, secondary, detail}, // hex/hsl/rgb (outfit)
- *     addon1, addon2,      // booleanos, significado por vocação (ver abaixo)
+ *     addon1, addon2, addon3, // booleanos, significado por vocação (ver abaixo)
+ *     sex: 'm'|'f',        // knight (default 'm')
+ *     outfit: 'recruta'|'veterano', // knight (default 'recruta')
  *     extras: [],          // ver EXTRAS por vocação abaixo
  *     walkPhase: 0..1, moving: bool,
  *     castK: 0..1,         // progresso/quantidade de conjuração (braços+brilho)
@@ -6902,9 +6949,15 @@ requestAnimationFrame(loop);
  *
  * Addons:  arc    a1=capuz rúnico  a2=runas flutuantes
  *          conj   a1=chapéu alto c/ gemas + anéis na barba  a2=orla de brasas
- *          knight a1=correias cruzadas+troféus  a2=ombreiras grandes+cristais
+ *          knight a1=One-Hand: correias cruzadas+coldres+troféus
+ *                 a2=Shield: elmo fechado c/ crista (fem cristais)+escudo Leão nas costas
+ *                 a3=Two-Hand: elmo c/ cristais+manto de pele+arma 2H nas costas
+ *                 veterano=outfit completo (coroa de gelo c/ chifres, capa c/ Leão,
+ *                 escudo na frente, arma da variante; implica a1+a2+a3 visual)
+ *                 cores knight: primary=armadura secondary=capa/saiote/tecido
+ *                 detail=trim/ornamento head=cabelo/crista (pele/gelo fixos)
  *          paladin a1=ombreiras douradas+diadema alado  a2=emblema solar+capa radiante
- * Extras:  knight 'horns'|'torncape'|'backsword'
+ * Extras:  knight (ignorados: conflitam com a board da Vanguarda)
  *          arc    'pointyhat'|'orbs'|'starcloak'
  *          conj   'mask'|'skullstaff'|'shoulderflames'
  *          paladin 'halo'|'wings'|'quiver'
@@ -6920,7 +6973,7 @@ var AX = 34, AY = 62;        // âncora: centro dos pés dentro da grade
 var DEFAULTS = {
   arc:     { head:'#2b1d12', primary:'#24407e', secondary:'#3f6fd8', detail:'#7fd4ff' },
   conj:    { head:'#1c1410', primary:'#7e1f16', secondary:'#c0392b', detail:'#ffb35c' },
-  knight:  { head:'#4a3520', primary:'#3d6d99', secondary:'#4c3a28', detail:'#d9b96a' },
+  knight:  { head:'#5a3a20', primary:'#3f6f9f', secondary:'#1d3f7d', detail:'#d9a441' },
   paladin: { head:'#c9a24d', primary:'#e8e4da', secondary:'#8a6a2f', detail:'#e8c33c' }
 };
 var FIXED = {
@@ -7178,11 +7231,13 @@ var STAMP_ZZZ = ['ZZZZ','..Z.','.Z..','ZZZZ'];
 
 // ---------------------------------------------------------------- armas
 // coordenadas locais: u ao longo da arma (0=cabo, +ponta), v perpendicular
-function weaponPainter(p, hx, hy, angle) {
-  var ca = Math.cos(angle), sa = Math.sin(angle);
+function weaponPainter(p, hx, hy, angle, scaleK) {
+  var ca = Math.cos(angle), sa = Math.sin(angle), sk = scaleK || 1;
   return {
     set: function (u, v, mat, tone, alpha) {
-      p.set(hx + u*ca - v*sa, hy + u*sa + v*ca, mat, tone, alpha);
+      var wx = hx + (u*ca - v*sa)*sk, wy = hy + (u*sa + v*ca)*sk;
+      p.set(wx, wy, mat, tone, alpha); p.set(wx+0.6, wy, mat, tone, alpha);
+      p.set(wx, wy+0.6, mat, tone, alpha);
     },
     rect: function (u0, u1, v0, v1, mat, toneFn) {
       for (var u = u0; u <= u1; u++) for (var v = v0; v <= v1; v++)
@@ -7190,8 +7245,9 @@ function weaponPainter(p, hx, hy, angle) {
     }
   };
 }
-function drawWeapon(p, glow, hx, hy, angle, weapon, iceOn, detailMat) {
-  var w = weaponPainter(p, hx, hy, angle);
+function drawWeapon(p, glow, hx, hy, angle, weapon, iceOn, detailMat, scaleK, heavy) {
+  var w = weaponPainter(p, hx, hy, angle, scaleK);
+  var trim = detailMat || 'G';
   var blade = iceOn ? 'I' : 'M';
   if (weapon === 'axe') {
     w.rect(-4, 15, -1, 0, 'W', function (u, v) { return v < 0 ? 4 : 2; });
@@ -7202,9 +7258,17 @@ function drawWeapon(p, glow, hx, hy, angle, weapon, iceOn, detailMat) {
         w.set(u, v, blade, v >= vMax-1 ? 6 : (v < 2 ? 2 : 4));
     }
     w.rect(15, 17, -2, 0, blade, 5);
-    w.set(-5, 0, 'G', 4); w.set(-5, -1, 'G', 3);
+    w.set(-5, 0, trim, 4); w.set(-5, -1, trim, 3);
   } else if (weapon === 'club') {
-    w.rect(-4, 10, -1, 0, 'W', function (u, v) { return v < 0 ? 4 : 2; });
+    w.rect(-4, 11, -1, 0, 'W', function (u, v) { return v < 0 ? 4 : 2; });
+    if (heavy) { // martelo/clava de duas maos: cabeca macica c/ bandas e cristal
+      for (var hu = 10; hu <= 16; hu++)
+        for (var hv = -5; hv <= 5; hv++)
+          w.set(hu, hv, blade, hv === -5 ? 6 : (hv > 2 ? 2 : (hu > 14 ? 5 : 3)));
+      w.rect(11, 11, -5, 5, trim, 4); w.rect(15, 15, -5, 5, trim, 3);
+      w.set(13, 0, 'I', 6); w.set(13, -1, 'I', 5); w.set(17, 0, blade, 6);
+      w.set(-5, 0, trim, 5);
+    } else {
     for (var u2 = 9; u2 <= 17; u2++) {
       var half = Math.round(1 + Math.sin((u2-9)/8*Math.PI) * 2.6);
       for (var v2 = -half; v2 <= half; v2++)
@@ -7215,24 +7279,27 @@ function drawWeapon(p, glow, hx, hy, angle, weapon, iceOn, detailMat) {
       w.set(s[0], s[1], 'M', 6);
     });
     w.set(-5, 0, 'L', 2);
-  } else { // sword
-    for (var u3 = 2; u3 <= 19; u3++) {
-      var hw = u3 > 16 ? 0 : 1;
-      for (var v3 = -hw; v3 <= hw; v3++)
-        w.set(u3, v3, blade, v3 === 0 ? 6 : (v3 < 0 ? 4 : 2));
     }
-    w.set(20, 0, blade, 6);
-    w.rect(1, 1, -4, 4, 'G', function (u, v) { return Math.abs(v) === 4 ? 5 : 3; });
-    w.rect(-4, 0, -1, 0, 'L', 2);
-    w.set(-5, 0, detailMat || 'G', 5); w.set(-5, -1, 'G', 4);
+  } else { // sword (lamina larga: nao some no passe de contorno)
+    for (var u3 = 2; u3 <= 20; u3++) {
+      var hw = u3 > 18 ? 0 : (u3 > 15 ? 1 : 2);
+      for (var v3 = -hw; v3 <= hw; v3++)
+        w.set(u3, v3, blade, v3 === 0 ? 3 : (v3 < 0 ? 6 : 2));
+    }
+    w.set(21, 0, blade, 6);
+    w.rect(1, 1, -4, 4, trim, function (u, v) { return Math.abs(v) === 4 ? 5 : 3; });
+    w.rect(0, 0, -2, 2, trim, 4);
+    w.rect(-4, -1, -1, 0, 'L', 2);
+    w.set(-5, 0, trim, 5); w.set(-5, -1, trim, 4);
   }
   if (iceOn) { // fio de gelo + faíscas ao longo da lâmina
-    var g = weaponPainter(glow, hx, hy, angle);
+    var g = weaponPainter(glow, hx, hy, angle, scaleK);
     for (var u4 = 3; u4 <= 18; u4 += 2) g.set(u4, -2, 'I', 6, 0.75);
     g.set(10, 2, 'I', 6, 0.6); g.set(15, 3, 'I', 5, 0.5);
   }
 }
-function drawShield(p, cx, cy, scaleK, primaryMat, lionMat) {
+function drawShield(p, cx, cy, scaleK, primaryMat, lionMat, borderMat) {
+  var bord = borderMat || 'G';
   var half = Math.round(8*scaleK), top = cy - Math.round(10*scaleK);
   var bot = cy + Math.round(11*scaleK);
   for (var y = top; y <= bot; y++) {
@@ -7241,16 +7308,22 @@ function drawShield(p, cx, cy, scaleK, primaryMat, lionMat) {
     for (var x = cx-hw; x <= cx+hw; x++) {
       var border = (x === cx-hw || x === cx+hw || y === top || k > 0.93);
       var dx = half ? (x-cx)/half : 0;
-      p.set(x, y, border ? 'G' : primaryMat,
+      p.set(x, y, border ? bord : primaryMat,
             border ? (dx < 0 ? 5 : 3) : lightTone(3, dx, k*2-1));
     }
   }
   // rebites dourados + brasão do Leão Branco
   [[-half+2,top+2],[half-2,top+2],[-half+2,cy+4],[half-2,cy+4]].forEach(function (r) {
-    p.set(cx+r[0], r[1], 'G', 6);
+    p.set(cx+r[0], r[1], bord, 6);
   });
+  // filete interno Detail acompanhando a borda
+  for (var fy = top+2; fy <= bot-3; fy++) {
+    var fk = (fy-top)/(bot-top);
+    var fhw = fk < 0.55 ? half-2 : Math.round(half*(1-(fk-0.55)/0.45*0.92))-2;
+    if (fhw > 3) { p.set(cx-fhw, fy, bord, 3); p.set(cx+fhw, fy, bord, 3); }
+  }
   p.stamp(STAMP_LION, cx-5, cy-8, {
-    W:[lionMat,5], w:[lionMat,3], g:['G',5]
+    W:[lionMat,5], w:[lionMat,3], g:[bord,5]
   });
 }
 function drawBook(p, glow, cx, cy, t, castK) {
@@ -7405,6 +7478,569 @@ function drawHair(p, cx, cy, rx, long, back) {
   p.set(cx-rx+1, cy-6, 'H', 4);
 }
 
+// ---------------------------------------------------------------- knight
+// Board "Vanguarda de Gelo e Ferro": Recruta (base) + addons independentes
+// 1 One-Hand / 2 Shield / 3 Two-Hand; Veterano = outfit completo.
+// Cores: P=armadura S=capa/saiote/tecido D=trim/ornamento H=cabelo/crista.
+// Pele (F) e gelo (I) sao fixos: mantem a identidade ao recolorir.
+function kCrystal(p, glow, x, y, h, lean, mat, glowK) {
+  for (var i = 0; i < h; i++) {
+    var wdt = i < h*0.5 ? 1 : 0;
+    var xx = x + Math.round(lean*i/Math.max(1,h-1));
+    for (var d = -wdt; d <= wdt; d++)
+      p.set(xx+d, y-i, mat, d < 0 ? 6 : (d > 0 ? 3 : 5));
+  }
+  p.set(x+lean, y-h, mat, 6);
+  if (glow && glowK) glow.set(x+lean, y-h+1, 'I', 6, glowK);
+}
+function kFurMass(p, cx, y, half, rows, seed) {
+  // massa de pele branca volumosa: base sombreada + tufos pendentes + fios
+  p.ellipse(cx, y+1.6, half, 3.7, 'F', 3, {seed:seed});
+  p.ellipse(cx-half*0.45, y, half*0.55, 3.6, 'F', 5, {seed:seed+1});
+  p.ellipse(cx+half*0.5, y+1, half*0.5, 3.4, 'F', 2, {seed:seed+2});
+  p.fur(cx, y-1, Math.round(half), rows, seed+3);
+  for (var x = cx-half+2; x <= cx+half-2; x += 3)
+    for (var i = 0; i < 5; i++)
+      if (p.get(x+Math.round(Math.sin(i*0.8+x)*0.7), y+i))
+        p.set(x+Math.round(Math.sin(i*0.8+x)*0.7), y+i, 'F', i % 2 ? 2 : 5);
+}
+function kDagger(p, x, y, sgn) {
+  // coldre/adaga na coxa: bainha de couro inclinada, cabo e pomo dourados
+  p.line(x, y, x+sgn*2.4, y+6, 'L', 2, 3.2);
+  p.line(x, y, x+sgn*2.4, y+6, 'L', 4, 1.4);
+  p.set(x+sgn*2.4, y+7, 'D', 4);
+  p.line(x-sgn*1, y-1, x-sgn*3, y-4, 'M', 5, 1.8);
+  p.rect(x-sgn*3-1, y-2, x-sgn*3+1, y-2, 'D', 5);
+  p.set(x-sgn*4, y-5, 'D', 6);
+}
+function drawKnight(p, glow, o) {
+  var dir = o.dir, back = dir === 0, side = (dir === 1 || dir === 3);
+  var fem = o.sex === 'f', vet = o.outfit === 'veterano';
+  var a1 = vet || !!o.addon1, a2 = vet || !!o.addon2, a3 = vet || !!o.addon3;
+  var weapon = (o.weapon === 'axe' || o.weapon === 'club') ? o.weapon : 'sword';
+  var t = o.t || 0, castK = clamp(o.castK || 0, 0, 1), swing = clamp(o.swing || 0, 0, 1);
+  var moving = !!o.moving, walk = o.walkPhase || 0, iceOn = !!o.iceOn;
+  var fighting = swing > 0 || castK > 0.03;
+  var bob = moving ? Math.round(Math.abs(Math.sin(walk*Math.PI*2))*2)
+                   : Math.round(Math.sin(t*2.1)*0.7);
+  var breathe = Math.round(Math.sin(t*2.1)*0.6);
+  var step = moving ? Math.sin(walk*Math.PI*2) : 0;
+  var sway = Math.round(Math.sin(t*2.6)*1.4 + (moving ? step*2.2 : 0));
+  var cx = AX, feetY = AY - bob;
+  var headCY = 20 - bob + breathe, torsoTop = 29 - bob + breathe;
+  var waistY = torsoTop + 15;
+  var shHalf = side ? 8 : (fem ? 10 : 11);
+  var bigShoulder = vet || a3, reinfShoulder = a2 || vet;
+  var furHalf = Math.round((side ? 9 : shHalf + 3) + (a1 ? 1 : 0) + (a3 ? 3 : 0) + (vet ? 1 : 0));
+  var castLift = Math.round(castK*8);
+
+  // ---------------------------------------------------------- costas/fundo
+  if (vet) { // capa azul (Secondary) longa; de costas domina c/ Leao Branco
+    var capeCX = cx - (side ? 5 : 0);
+    p.taper(capeCX, torsoTop-2, side ? 8 : 12, capeCX+sway, feetY-2,
+            side ? 9 : 13, 'S', 2, {belly:1.8, seed:401});
+    p.folds(capeCX, torsoTop+3, feetY-5,
+            (side ? [-5,0,4] : [-9,-5,0,5,9]), 'S', sway*0.3, 403);
+    // orla Detail na barra e nas laterais
+    for (var bx = -12; bx <= 12; bx++)
+      if (p.get(capeCX+sway+bx, feetY-3)) p.set(capeCX+sway+bx, feetY-3, 'D', 4);
+    for (var cyi = torsoTop+2; cyi < feetY-3; cyi += 2) {
+      var chw = 12 + Math.round((cyi-torsoTop)*0.04);
+      if (!side) { p.set(cx-chw, cyi, 'D', 3); p.set(cx+chw, cyi, 'D', 3); }
+    }
+    if (back) { // Leao Branco bordado + juba de cristais de gelo
+      p.ellipse(cx, torsoTop+14, 8.5, 9.5, 'S', 1, {seed:405});
+      p.stamp(STAMP_LION, cx-5, torsoTop+8, { W:['A',5], w:['A',3], g:['D',6] });
+      kCrystal(p, glow, cx-8, torsoTop+8, 5, -2, 'I', 0.35);
+      kCrystal(p, glow, cx+8, torsoTop+8, 5, 2, 'I', 0.35);
+      p.set(cx, torsoTop+24, 'D', 5); p.set(cx-1, torsoTop+23, 'D', 4);
+      p.set(cx+1, torsoTop+23, 'D', 4);
+    }
+  }
+  if (a3 && !vet) { // manto de pele enorme (costas quase so pele)
+    if (back) {
+      p.taper(cx, torsoTop-4, 14, cx+sway*0.4, torsoTop+25, 12, 'F', 3,
+              {belly:2.2, seed:407});
+      kFurMass(p, cx, torsoTop-2, 13, 3, 409);
+      p.fur(cx, torsoTop+10, 11, 3, 411);
+      for (var fx = -11; fx <= 11; fx += 3) // fios longos da pele
+        for (var fy = torsoTop+2; fy < torsoTop+24-Math.abs(fx)*0.5; fy++)
+          if (p.get(cx+fx+Math.round(Math.sin(fy*0.45+fx)), fy))
+            p.set(cx+fx+Math.round(Math.sin(fy*0.45+fx)), fy, 'F',
+                  (fy+fx) % 3 ? 4 : 2);
+    } else if (side) {
+      p.taper(cx-6, torsoTop-3, 7, cx-7+sway*0.4, torsoTop+23, 6, 'F', 3,
+              {belly:1.6, seed:413});
+      p.fur(cx-6, torsoTop+6, 6, 3, 415);
+    } else { // frente: pele transborda pelos ombros/laterais
+      [-1,1].forEach(function (s) {
+        p.taper(cx+s*(shHalf+2), torsoTop-2, 4.5, cx+s*(shHalf+1), torsoTop+19, 3.4,
+                'F', s < 0 ? 4 : 3, {belly:1.2, seed:417+s});
+        p.fur(cx+s*(shHalf+2), torsoTop+4, 4, 3, 419+s);
+      });
+    }
+  }
+  if (a2 && !vet && side) { // escudo nas costas em perfil: borda atras
+    p.taper(cx-10, torsoTop-1, 2.6, cx-11, torsoTop+21, 0.8, 'P', 3, {seed:421});
+    p.line(cx-12, torsoTop, cx-12, torsoTop+18, 'D', 4, 1.6);
+    p.set(cx-10, torsoTop+8, 'A', 5); p.set(cx-10, torsoTop+11, 'A', 4);
+  }
+  if (a2 && !vet && !back && !side) // pontas do escudo atras dos ombros
+    [-1,1].forEach(function (s) {
+      p.taper(cx+s*(shHalf+3), torsoTop+1, 2.2, cx+s*(shHalf+2), torsoTop+13, 0.8,
+              'P', s < 0 ? 4 : 2, {seed:423+s});
+      p.set(cx+s*(shHalf+4), torsoTop+3, 'D', 5);
+    });
+  // ---------------------------------------------------------- pernas/botas
+  var legTop = feetY - 16;
+  var liftL = moving ? Math.max(0, Math.round(step*2.6)) : 0;
+  var liftR = moving ? Math.max(0, Math.round(-step*2.6)) : 0;
+  var stride = side && moving ? Math.round(step*4.5) : 0;
+  function kLeg(lx, lift) {
+    p.taper(lx, legTop, 4, lx, feetY-4-lift, 3.2, 'P', 3, {seed:427});
+    p.rect(lx-3, legTop+4, lx+3, legTop+5, 'S', 2);      // tecido da coxa
+    p.ellipse(lx, legTop+8-lift, 2.7, 2.7, 'P', 4, {seed:429}); // joelheira
+    p.set(lx-1, legTop+7-lift, 'D', 6);
+    p.rect(lx-3, legTop+11-lift, lx+3, legTop+11-lift, 'D', 3); // orla greva
+    p.rect(lx-3, feetY-4-lift, lx+3, feetY-1-lift, 'P',
+           function (x, y) { return y === feetY-1-lift ? 1 : 2; }, {jag:0.25, seed:431});
+    p.rect(lx-3, feetY-4-lift, lx+3, feetY-4-lift, 'D', 3);     // orla da bota
+    p.rect(lx-3, feetY-1-lift, lx+3, feetY-1-lift, 'L', 1);     // sola
+  }
+  kLeg(cx - Math.round(5*(side?0.8:1)) - stride, liftL);
+  kLeg(cx + Math.round(5*(side?0.8:1)) + stride, liftR);
+
+  // ---------------------------------------------------------- torso
+  p.taper(cx, torsoTop, shHalf, cx, waistY, shHalf-2.4, 'P', 3,
+          {belly:1.3, seed:433});
+  if (side) { // peito projetado p/ frente, costas retas
+    p.ellipse(cx+5, torsoTop+6, 4.6, 6.4, 'P', 4, {seed:435});
+    p.rect(cx+8, torsoTop+3, cx+8, torsoTop+12, 'D', 4);
+    p.rect(cx-7, torsoTop+2, cx-7, waistY, 'P', 1);
+  } else if (!back) { // peitorais facetados + veio central Detail
+    [-1,1].forEach(function (s) {
+      var x0 = cx + (s < 0 ? -shHalf+1 : 1), x1 = cx + (s < 0 ? -1 : shHalf-1);
+      for (var y = torsoTop+1; y <= torsoTop+8; y++)
+        for (var x = x0; x <= x1; x++) {
+          var facet = (x-cx)*s + (y-torsoTop)*0.65;
+          p.set(x, y, 'P', facet < 3 ? 5 : (facet < 7 ? 4 : 2));
+        }
+      p.set(cx+s*(shHalf-2), torsoTop+2, 'D', 6);
+      p.line(cx+s*3, torsoTop+8.6, cx+s*(shHalf-3), torsoTop+6.4, 'D', 3, 1);
+    });
+    p.rect(cx, torsoTop+1, cx, waistY, 'D', 4);
+    // tabardo de tecido (Secondary) no centro, maior no veterano
+    var tabHalf = vet ? 4.6 : 3.2;
+    p.taper(cx, torsoTop+7, tabHalf, cx, waistY+7, tabHalf+0.8, 'S', 3,
+            {seed:437});
+    p.line(cx-tabHalf, torsoTop+7, cx-tabHalf-0.8, waistY+7, 'D', 4, 1.3);
+    p.line(cx+tabHalf, torsoTop+7, cx+tabHalf+0.8, waistY+7, 'D', 3, 1.3);
+    if (vet) { p.set(cx, torsoTop+11, 'A', 6); p.set(cx-1, torsoTop+12, 'A', 5);
+               p.set(cx+1, torsoTop+12, 'A', 5); p.set(cx, torsoTop+13, 'A', 5); }
+    // cristal/gema no peito (gelo no a3/vet/iceOn, ornamento Detail nos demais)
+    var gemMat = (a3 || iceOn) ? 'I' : 'D';
+    [[0,-2],[1,-1],[-1,-1],[0,0],[0,1]].forEach(function (d) {
+      p.set(cx+d[0], torsoTop+4+d[1], gemMat, d[0] < 0 ? 6 : 4);
+    });
+    if (iceOn || vet) glow.set(cx, torsoTop+3, 'I', 6, 0.55);
+  } else { // costas da couraca (quando nao cobertas por escudo/pele/capa)
+    p.rect(cx, torsoTop+1, cx, waistY, 'P', 1);
+    [-1,1].forEach(function (s) {
+      p.ellipse(cx+s*5, torsoTop+6, 4.2, 5.4, 'P', s < 0 ? 4 : 2, {seed:439+s});
+      p.set(cx+s*(shHalf-2), torsoTop+2, 'D', 5);
+    });
+    p.rect(cx-shHalf+1, torsoTop+11, cx+shHalf-1, torsoTop+11, 'D', 3);
+  }
+  // placas abdominais + cinto + fivela
+  p.rect(cx-shHalf+2, torsoTop+11, cx+shHalf-2, torsoTop+11, 'P', 1);
+  p.rect(cx-shHalf+2, torsoTop+13, cx+shHalf-2, torsoTop+13, 'P', 5);
+  p.rect(cx-shHalf+1, waistY, cx+shHalf-1, waistY+2, 'L',
+         function (x, y) { return y === waistY ? 4 : 2; });
+  if (!back) { p.rect(cx-2, waistY, cx+1, waistY+2, 'D', 5);
+               p.set(cx-1, waistY+1, 'I', 6); }
+  p.rect(cx-shHalf+1, waistY+1, cx-shHalf+3, waistY+4, 'L', 2); // bolsa
+  p.set(cx-shHalf+2, waistY+1, 'D', 5);
+
+  // saiote: tecido (Secondary) + placas (Primary); fem mais longo
+  var skirtLen = fem ? 10 : 7;
+  p.taper(cx, waistY+2, shHalf-1, cx+sway*0.3, waistY+2+skirtLen, shHalf+0.6,
+          'S', 2, {belly:1, seed:443});
+  p.folds(cx, waistY+4, waistY+skirtLen,
+          (side ? [-4,0,4] : [-7,-3,3,7]), 'S', sway*0.3, 445);
+  var plateXs = side ? [-5,0,5] : [-8,-4,0,4,8];
+  plateXs.forEach(function (off) {
+    var px = cx + Math.round(off*(shHalf/11));
+    var plen = skirtLen - 2 - (Math.abs(off) === 8 ? 1 : 0);
+    p.taper(px, waistY+3, 2.5, px, waistY+3+plen, 1.1, 'P',
+            off < 0 ? 4 : 3, {seed:447+off});
+    p.set(px, waistY+2+plen, 'D', 5);
+    p.rect(px-2, waistY+3, px+2, waistY+3, 'D', 3);
+  });
+
+  // addon1: correias cruzadas, medalhas/trofeus, coldres nas coxas
+  if (a1) {
+    if (!side) {
+      p.line(cx-shHalf+1, torsoTop+1, cx+shHalf-1, waistY-1, 'L', 3, 2.2);
+      p.line(cx+shHalf-1, torsoTop+1, cx-shHalf+1, waistY-1, 'L', 2, 2.2);
+      for (var si = 1; si < 6; si++) { // rebites das correias
+        p.set(cx-shHalf+1+si*3.4, torsoTop+1+si*2.2, 'D', 6);
+        p.set(cx+shHalf-1-si*3.4, torsoTop+1+si*2.2, 'D', 5);
+      }
+      p.ellipse(cx, torsoTop+8, 2.2, 2.2, 'D', 4, {seed:449}); // medalhao
+      p.set(cx-1, torsoTop+7, 'D', 6); p.set(cx, torsoTop+8, 'I', 6);
+    } else {
+      p.line(cx-6, torsoTop+1, cx+7, waistY-1, 'L', 3, 2.8);
+      p.ellipse(cx+2, torsoTop+8, 2.4, 2.4, 'D', 4, {seed:451});
+    }
+    if (!back) for (var mi = 0; mi < 3; mi++) { // medalhas no peito
+      var mx = cx - shHalf + 2 + mi*3;
+      p.set(mx, torsoTop+2, 'R', 3);
+      p.set(mx, torsoTop+3, mi === 1 ? 'I' : 'D', 6);
+    }
+    for (var fi = 0; fi < 4; fi++) { // trofeus: dentes/garras no cinto
+      var fx2 = cx - 6 + fi*4;
+      p.set(fx2, waistY+3, 'O', 5); p.set(fx2, waistY+4, 'O', 4);
+      p.set(fx2, waistY+5-(fi%2), 'O', 3);
+    }
+    if (side) kDagger(p, cx+6, waistY+6, 1);
+    else { kDagger(p, cx-8, waistY+6, -1); kDagger(p, cx+8, waistY+6, 1); }
+  }
+
+  if (vet && !back && !side) { // tabardo do veterano sobre as correias
+    p.taper(cx, torsoTop+6, 4.4, cx, waistY+8, 5.2, 'S', 3, {seed:437});
+    p.line(cx-4.4, torsoTop+6, cx-5.2, waistY+8, 'D', 4, 1.2);
+    p.line(cx+4.4, torsoTop+6, cx+5.2, waistY+8, 'D', 3, 1.2);
+    p.set(cx, torsoTop+10, 'A', 6); p.set(cx-1, torsoTop+11, 'A', 5);
+    p.set(cx+1, torsoTop+11, 'A', 5); p.set(cx, torsoTop+12, 'A', 5);
+    p.ellipse(cx, torsoTop+8, 1.8, 1.8, 'D', 4, {seed:449});
+    p.set(cx, torsoTop+8, 'I', 6);
+  }
+
+  // ---------------------------------------------------------- bracos
+  var armSwing = moving ? Math.round(step*3) : 0;
+  var handL = { x: cx-shHalf-5, y: torsoTop+17-castLift+armSwing };
+  var handR = { x: cx+shHalf+5, y: torsoTop+17-castLift-armSwing };
+  if (side) { handL = { x: cx-8, y: torsoTop+15-castLift+armSwing };
+              handR = { x: cx+11, y: torsoTop+16-castLift-armSwing }; }
+  if (castK > 0.03) { handR.x = cx+shHalf+3; handR.y = torsoTop-4-castLift;
+                      handL.x = cx-shHalf-4; handL.y = torsoTop+6-castLift; }
+  var swingAngle = -2.55 + swing*3.7;
+  if (swing > 0) {
+    handR.x = cx + Math.round(Math.cos(swingAngle)*14);
+    handR.y = torsoTop + 7 + Math.round(Math.sin(swingAngle)*10);
+    if (a3 && !vet) { handL.x = handR.x-4; handL.y = handR.y+3; } // duas maos
+  }
+  function kArm(hand, sgn, far) {
+    var shX = side ? cx+(far?-4:4) : cx+sgn*(shHalf-1), shY = torsoTop+4;
+    var elX = (shX+hand.x)/2 + sgn*2.5, elY = (shY+hand.y)/2 + 3.5;
+    p.line(shX, shY, elX, elY, 'P', far ? 2 : (sgn < 0 ? 4 : 3), 5.4);
+    p.line(elX, elY, hand.x, hand.y, 'P', far ? 2 : 3, 4.4);
+    p.ellipse(elX, elY, 2.6, 2.6, 'P', far ? 3 : 5, {seed:453+sgn}); // cotoveleira
+    p.set(elX-1, elY-1, 'D', 6);
+    // manopla de aco com dedos
+    p.ellipse(hand.x, hand.y, 2.5, 2.7, 'P', far ? 3 : 4, {seed:457+sgn});
+    p.rect(hand.x-2, hand.y+1, hand.x+2, hand.y+1, 'D', 4);
+    p.set(hand.x-1, hand.y+3, 'P', 2); p.set(hand.x+1, hand.y+3, 'P', 2);
+    if (castK > 0.05) for (var gi = 0; gi < 5; gi++) {
+      var ga = t*6 + gi*1.26;
+      glow.set(hand.x+Math.cos(ga)*4.5, hand.y-2+Math.sin(ga)*3.5, 'I', 6,
+               0.35+castK*0.55);
+    }
+  }
+  kArm(handL, -1, side); kArm(handR, 1, false);
+
+  // camada dominante: de costas capa/manto/escudo cobrem o torso;
+  // arma 2H do addon3 vai sobre o torso (frente: sobre o ombro direito)
+  if (back && vet) {
+    p.taper(cx, torsoTop-2, 12.4, cx+sway, feetY-2, 13, 'S', 2,
+            {belly:1.8, seed:401});
+    p.folds(cx, torsoTop+3, feetY-5, [-9,-5,0,5,9], 'S', sway*0.3, 403);
+    for (var bx2 = -12; bx2 <= 12; bx2++)
+      if (p.get(cx+sway+bx2, feetY-3)) p.set(cx+sway+bx2, feetY-3, 'D', 4);
+    for (var cyi2 = torsoTop+2; cyi2 < feetY-3; cyi2 += 2) {
+      p.set(cx-12, cyi2, 'D', 3); p.set(cx+12, cyi2, 'D', 3);
+    }
+    p.ellipse(cx, torsoTop+14, 8.5, 9.5, 'S', 1, {seed:405});
+    p.stamp(STAMP_LION, cx-5, torsoTop+8, { W:['A',5], w:['A',3], g:['D',6] });
+    kCrystal(p, glow, cx-8, torsoTop+8, 5, -2, 'I', 0.35);
+    kCrystal(p, glow, cx+8, torsoTop+8, 5, 2, 'I', 0.35);
+    p.set(cx, torsoTop+24, 'D', 5);
+  } else if (back && a3) {
+    p.taper(cx, torsoTop-4, 14, cx+sway*0.4, torsoTop+25, 12, 'F', 3,
+            {belly:2.2, seed:407});
+    p.fur(cx, torsoTop+2, 12, 3, 411);
+    p.fur(cx, torsoTop+13, 11, 2, 412);
+    for (var fx3 = -11; fx3 <= 11; fx3 += 3)
+      for (var fy3 = torsoTop; fy3 < torsoTop+24-Math.abs(fx3)*0.5; fy3++)
+        if (p.get(cx+fx3+Math.round(Math.sin(fy3*0.45+fx3)), fy3))
+          p.set(cx+fx3+Math.round(Math.sin(fy3*0.45+fx3)), fy3, 'F',
+                (fy3+fx3) % 3 ? 4 : 2);
+  }
+  if (back && a2 && !vet)
+    drawShield(p, cx, torsoTop+11, 1.38, 'P', 'A', 'D');
+  if (a3 && !vet && !fighting) {
+    var bwIce = iceOn || weapon === 'axe';
+    if (back)
+      drawWeapon(p, glow, cx+9, torsoTop+20, -2.32, weapon, bwIce, 'D', 1.12, true);
+    else if (side)
+      drawWeapon(p, glow, cx-2, torsoTop+18, -2.2, weapon, bwIce, 'D', 1.12, true);
+    else
+      drawWeapon(p, glow, cx+9, torsoTop+16, -1.25, weapon, bwIce, 'D', 1.12, true);
+  }
+
+  // ombreiras em camadas (a2 reforcadas; a3/vet enormes) + pele por cima
+  function kPauldron(px, sgn, far) {
+    var r = (bigShoulder ? 7.4 : (reinfShoulder ? 6.4 : 5.2)) * (far ? 0.78 : 1);
+    for (var layer = 0; layer < 3; layer++) {
+      p.ellipse(px+sgn*layer*1.2, torsoTop+2+layer*3.1, r-layer*0.9, 3.4,
+                'P', (far ? 3 : 5)-layer, {seed:461+layer+sgn});
+      if (layer === 2)
+        p.rect(px+sgn*layer*1.2-r+layer+2, torsoTop+4+layer*3.1,
+               px+sgn*layer*1.2+r-layer-2, torsoTop+4+layer*3.1, 'D', 3);
+    }
+    p.set(px-2, torsoTop-1, 'P', 6);
+    p.set(px+sgn*(r-2), torsoTop+1, 'D', 6); // rebite Detail
+    if (reinfShoulder) p.line(px-sgn*r*0.6, torsoTop-1, px+sgn*r*0.7, torsoTop+5,
+                              'D', 3, 1.4); // reforco diagonal
+  }
+  if (side) { kPauldron(cx-5, -1, true); kPauldron(cx+5, 1, false); }
+  else { kPauldron(cx-(shHalf+1), -1, false); kPauldron(cx+(shHalf+1), 1, false); }
+
+  // gola/manto de pele branca volumosa (assinatura da board)
+  kFurMass(p, cx-(side?2:0), torsoTop-1.4, furHalf-1, 1, 467);
+  if (!back && (a3 || vet)) // tufos descendo pelas laterais do peito
+    [-1,1].forEach(function (s) { p.fur(cx+s*(shHalf+1), torsoTop+5, 3, 2, 471+s); });
+
+  // ---------------------------------------------------------- cabeca
+  var headRX = side ? 6.6 : 7.6;
+  var helmet = a2 || a3; // vet = coroa/capacete aberto (rosto a mostra)
+  // rabo de cavalo feminino atras (base/a1/vet; some sob elmo fechado)
+  if (fem && !helmet) {
+    if (back) {
+      p.taper(cx, headCY-4, 3.4, cx+sway*0.5, torsoTop+13, 1.4, 'H', 3,
+              {belly:1.4, seed:473});
+      for (var hi = 0; hi < 16; hi++)
+        p.set(cx-1+Math.round(Math.sin(hi*0.6)*1.2), headCY+hi, 'H', 5);
+    } else if (side) {
+      p.taper(cx-6, headCY-5, 3.2, cx-9+sway*0.6, torsoTop+11, 1.2, 'H', 3,
+              {belly:1.6, seed:475});
+      for (var hi2 = 0; hi2 < 15; hi2++)
+        p.set(cx-7+Math.round(Math.sin(hi2*0.55)*1.3), headCY-2+hi2, 'H', 5);
+    }
+  }
+  p.ellipse(cx, headCY, headRX, 7.4, 'K', 3, {seed:477});
+  p.taper(cx, headCY+3, headRX-1.6, cx, headCY+8, 2.8, 'K', 3, {seed:479});
+  p.rect(cx-2, headCY+7, cx+2, headCY+9, 'K', 2); // pescoco
+
+  function kFace() {
+    if (side) {
+      var ex = cx+3.4;
+      if (o.emote === 'happy') { p.set(ex, headCY, 'X', 1); p.set(ex+1, headCY-1, 'X', 1); }
+      else { p.rect(ex, headCY-1, ex+1, headCY+1, 'X', 0); p.set(ex, headCY-1, 'A', 6);
+             if (fem) p.set(ex+2, headCY-2, 'X', 0); }
+      p.rect(ex-1, headCY-3, ex+2, headCY-3, 'H', 2); // sobrancelha
+      p.set(cx+6.4, headCY+1.6, 'K', 2);              // nariz
+      p.set(cx+5, headCY+4, 'R', 2);                  // boca
+      p.set(cx+2.4, headCY+3, 'K', 2);
+      return;
+    }
+    [-4, 2.6].forEach(function (dx) {
+      if (o.emote === 'happy') {
+        p.set(cx+dx, headCY, 'X', 1); p.set(cx+dx+1, headCY-1, 'X', 1);
+        p.set(cx+dx+2, headCY, 'X', 1);
+      } else if (o.emote === 'sleep') {
+        p.rect(cx+dx, headCY, cx+dx+2, headCY, 'X', 2);
+      } else {
+        p.rect(cx+dx, headCY-0.6, cx+dx+1, headCY+0.8, 'X', 0);
+        p.set(cx+dx, headCY-0.6, 'A', 6);
+        if (fem) p.set(cx+dx+(dx<0?-1:2), headCY-2, 'X', 0); // cilios
+        if (o.emote === 'angry') p.set(cx+dx+(dx<0?2:-1), headCY-2, 'H', 1);
+      }
+      p.rect(cx+dx-0.4, headCY-3, cx+dx+2, headCY-3, 'H', 2);
+    });
+    p.set(cx, headCY+2.4, 'K', 2); p.set(cx, headCY+3.4, 'K', 3);
+    if (o.emote === 'happy' || o.emote === 'love') {
+      p.set(cx-1.4, headCY+4.6, 'R', 2); p.set(cx, headCY+5.6, 'R', 2);
+      p.set(cx+1.4, headCY+4.6, 'R', 2);
+    } else if (o.emote === 'sad' || o.emote === 'angry') {
+      p.set(cx-1.4, headCY+5.6, 'R', 1); p.set(cx, headCY+4.6, 'R', 1);
+      p.set(cx+1.4, headCY+5.6, 'R', 1);
+    } else p.rect(cx-0.8, headCY+4.6, cx+0.8, headCY+4.6, 'R', fem ? 3 : 1);
+    p.set(cx-5, headCY+3.4, 'K', 2); p.set(cx+5, headCY+3.4, 'K', 2);
+    if (fem) { p.set(cx-5, headCY+4.4, 'R', 4); p.set(cx+5, headCY+4.4, 'R', 4); }
+  }
+  function kHair() {
+    if (back) { // massa de cabelo castanho ate a gola
+      p.ellipse(cx, headCY-0.6, headRX+0.4, 7.8, 'H', 3, {seed:481});
+      p.taper(cx, headCY+2, headRX-0.6, cx, headCY+9.4, headRX-3, 'H', 2, {seed:483});
+      for (var i = -5; i <= 5; i += 2)
+        for (var j = 0; j < 12-Math.abs(i); j++)
+          if (p.get(cx+i+Math.round(Math.sin(j*0.6+i)*0.7), headCY-4+j))
+            p.set(cx+i+Math.round(Math.sin(j*0.6+i)*0.7), headCY-4+j, 'H',
+                  i < 0 ? 5 : 1);
+      if (fem) p.ellipse(cx, headCY-8.2, 4.6, 3.1, 'H', 4, {seed:485}); // coque
+      return;
+    }
+    // topo + franja em mechas (masc curto varrido; fem coque + mechas laterais)
+    p.ellipse(cx, headCY-4.8, headRX+0.5, 4.7, 'H', 3, {seed:487});
+    if (fem) {
+      p.ellipse(cx-(side?2:0), headCY-8.2, 4.6, 3.1, 'H', 4, {seed:489}); // coque
+      p.set(cx-(side?3:1), headCY-10, 'H', 6);
+      p.set(cx-(side?2:0), headCY-7, 'D', 5); // presilha Detail
+    }
+    for (var x = cx-headRX+1; x <= cx+headRX-1; x++) {
+      var len = 1 + Math.floor(hash(x, 1, 491)*2) +
+                (side ? (x > cx+2 ? 1 : 0) : (Math.abs(x-cx) < 3 ? 1 : 0));
+      for (var i2 = 0; i2 < len; i2++)
+        p.set(x, headCY-6.2+i2, 'H', x < cx ? 5 : 2);
+    }
+    p.rect(cx-headRX+2, headCY-8, cx-1, headCY-8, 'H', 5); // brilho
+    var sideLen = fem ? 12 : 5;
+    [-1,1].forEach(function (s) {
+      if (side && s < 0 && !fem) return;
+      for (var i3 = 0; i3 < sideLen; i3++) {
+        var wob = Math.round(Math.sin(i3*0.65+s)*0.8);
+        var hx = cx + s*(headRX-0.4) + wob - (side && s < 0 ? 1 : 0);
+        p.set(hx, headCY-3+i3, 'H', s < 0 ? 3 : 1);
+        p.set(hx-s, headCY-3+i3, 'H', s < 0 ? 4 : 2);
+      }
+    });
+    if (!side && fem) // ponta do rabo sobre o ombro
+      p.taper(cx+headRX+1, headCY+4, 2.2, cx+headRX+2, torsoTop+6, 0.9, 'H', 2,
+              {seed:493});
+  }
+  function kHelmet() {
+    // elmo fechado azul-aco (Primary), trim Detail, visor aceso
+    p.ellipse(cx, headCY-1.4, headRX+1.6, 8.4, 'P', 3, {seed:497});
+    p.taper(cx, headCY+2, headRX+1.2, cx, headCY+8.6, headRX-2.4, 'P', 3, {seed:499});
+    for (var pi = -2; pi <= 2; pi++) // placas verticais
+      p.rect(cx+pi*3.2, headCY-8, cx+pi*3.2, headCY+7, 'P', pi < 0 ? 5 : 2);
+    p.rect(cx-headRX, headCY+7, cx+headRX, headCY+7, 'D', 3);         // orla
+    p.rect(cx, headCY-8.6, cx, headCY+6.6, 'D', 3);                   // veio
+    if (side) { // focinheira em perfil
+      p.poly([[cx+3,headCY-1],[cx+9.4,headCY+2.4],[cx+8,headCY+7],[cx+3,headCY+7]],
+             'P', 4);
+      p.rect(cx+3.4, headCY-0.6, cx+7.4, headCY+0.6, 'X', 0);
+      p.rect(cx+4.4, headCY-0.6, cx+6.4, headCY-0.6, iceOn||a3 ? 'I' : 'D', 6);
+      glow.set(cx+5.4, headCY-0.6, iceOn||a3 ? 'I' : 'D', 6, 0.65);
+      p.set(cx+7, headCY+4, 'X', 1); p.set(cx+5.6, headCY+4.6, 'X', 1);
+    } else if (!back) {
+      p.rect(cx-5.4, headCY-0.6, cx+5.4, headCY+0.8, 'X', 0); // fenda do visor
+      var eyeMat = (iceOn || a3) ? 'I' : 'D';
+      p.rect(cx-4.4, headCY-0.4, cx-2, headCY-0.4, eyeMat, 6);
+      p.rect(cx+2, headCY-0.4, cx+4.4, headCY-0.4, eyeMat, 6);
+      glow.set(cx-3.2, headCY-0.4, eyeMat, 6, 0.7);
+      glow.set(cx+3.2, headCY-0.4, eyeMat, 6, 0.7);
+      for (var vi = -3; vi <= 3; vi += 2) p.set(cx+vi, headCY+3.6, 'X', 1);
+      p.poly([[cx-2.4,headCY+1.4],[cx+2.4,headCY+1.4],[cx,headCY+6.4]], 'P', 5);
+    }
+    // crista (masc a2, cor Head) e/ou cristais de gelo (a3; fem a2)
+    if (a2 && !fem) {
+      if (side) {
+        for (var ci = 0; ci <= 10; ci++) {
+          var cxx = cx-7+ci*1.4, cyy = headCY-8.6-Math.sin(ci/10*Math.PI)*3.4;
+          p.line(cxx, cyy+3.4, cxx-0.8, cyy-1.6, 'H', ci < 5 ? 4 : 2, 2.2);
+        }
+      } else {
+        for (var ci2 = 0; ci2 < 7; ci2++) {
+          p.set(cx-1.2, headCY-8.4-ci2, 'H', 4);
+          p.set(cx, headCY-9-ci2, 'H', 5);
+          p.set(cx+1.2, headCY-8.4-ci2, 'H', 2);
+        }
+      }
+    }
+    if (a3 || (a2 && fem)) {
+      var ch = a3 ? 10 : 7;
+      kCrystal(p, glow, cx, headCY-8.4, ch, 0, 'I', 0.5);
+      kCrystal(p, glow, cx-(side?3:5.6), headCY-6.2, ch-2.6, -3, 'I', 0.4);
+      kCrystal(p, glow, cx+(side?4:5.6), headCY-6.2, ch-3.2, 3, 'I', 0.4);
+      p.set(cx, headCY-8.4, 'D', 6);
+    }
+  }
+  function kCrown() {
+    // Veterano: coroa/capacete de cristais de gelo com chifres, rosto a mostra
+    if (!back) kFace();
+    if (back && fem) { /* rabo sobre a capa ja desenhado */ }
+    // faixa de aco + protetores de bochecha
+    p.ellipse(cx, headCY-4.6, headRX+1.2, 4.6, 'P', 3, {seed:503, onlyTop:0.25});
+    p.rect(cx-headRX-1, headCY-4.6, cx+headRX+1, headCY-4.6, 'D', 4);
+    [-1,1].forEach(function (s) {
+      if (side && s < 0) return;
+      p.taper(cx+s*(headRX+0.2), headCY-4, 1.9, cx+s*(headRX-0.6), headCY+6.4, 0.9,
+              'P', s < 0 ? 4 : 2, {seed:505+s});
+      p.set(cx+s*(headRX+0.2), headCY+1, 'D', 5);
+    });
+    if (back) p.ellipse(cx, headCY-0.6, headRX+0.8, 7.6, 'P', 2, {seed:507});
+    // chifres de gelo curvados
+    [-1,1].forEach(function (s) {
+      if (side && s < 0) { /* chifre distante menor */ }
+      var shrink = (side && s < 0) ? 0.62 : 1;
+      for (var i = 0; i <= 9; i++) {
+        var k = i/9;
+        var hx = cx + s*(headRX-0.6 + Math.sin(k*Math.PI*0.72)*5.4*shrink);
+        var hy = headCY-5.4 - k*10.4*shrink + k*k*2.4;
+        var wdt = k < 0.45 ? 1.6 : 0.8;
+        p.line(hx, hy, hx+s*wdt, hy+0.6, 'I', s < 0 ? 5 : 4, 2.4-k*1.2);
+        if (i % 3 === 0) p.set(hx-s, hy, 'I', 6);
+      }
+      glow.set(cx+s*(headRX+3.4*shrink), headCY-14.4*shrink, 'I', 6, 0.55);
+      kCrystal(p, glow, cx+s*(headRX-2.4), headCY-6.4, 6.4, s*1.8, 'I', 0.4);
+    });
+    // espinhos centrais da coroa
+    kCrystal(p, glow, cx, headCY-7.4, 9.4, 0, 'I', 0.6);
+    kCrystal(p, glow, cx-3.4, headCY-7, 6.8, -1.4, 'I', 0.45);
+    kCrystal(p, glow, cx+3.4, headCY-7, 6.8, 1.4, 'I', 0.45);
+    p.set(cx, headCY-5.4, 'D', 6); // gema de ornamento
+  }
+  if (vet) {
+    if (!back) [-1,1].forEach(function (s) {
+      if (side && s < 0) return;
+      for (var vi3 = 0; vi3 < (fem ? 10 : 5); vi3++) {
+        p.set(cx+s*(headRX-0.4), headCY-2+vi3, 'H', s < 0 ? 3 : 1);
+        p.set(cx+s*(headRX-1.4), headCY-2+vi3, 'H', s < 0 ? 4 : 2);
+      }
+    });
+    kCrown();
+  }
+  else if (helmet) kHelmet();
+  else { kHair(); if (!back) kFace(); }
+
+  // ---------------------------------------------------------- equipamento
+  var wIce = iceOn || a3 || weapon === 'axe' && (a3 || vet);
+  var wScale = (a3 && !vet) ? 1.14 : (vet ? 1.08 : 1);
+  var idleAngle = weapon === 'sword' ? 0.98 : 0.78; // veterano: arma p/ baixo-fora
+  var wAngle = swing > 0 ? swingAngle
+             : castK > 0.03 ? -1.95+castK*0.75
+             : idleAngle + Math.sin(t*2.1)*0.04;
+  if (vet && !back) { // escudo completo na frente/lado
+    if (side) drawShield(p, cx+11, torsoTop+13, 0.98, 'P', 'A', 'D');
+    else drawShield(p, cx-shHalf-4, torsoTop+13, 1.14, 'P', 'A', 'D');
+  } else if (a2 && fighting && !back) { // shield mastery em combate
+    if (side) drawShield(p, cx+10, torsoTop+13, 0.92, 'P', 'A', 'D');
+    else drawShield(p, cx-shHalf-3, torsoTop+13, 1.05, 'P', 'A', 'D');
+  }
+  if (vet || fighting) {
+    drawWeapon(p, glow, handR.x, handR.y, wAngle, weapon, wIce, 'D', wScale, a3||vet);
+    if ((o.mastery === 'dual' || (a1 && !a3 && !vet)) && fighting && !a2)
+      drawWeapon(p, glow, handL.x, handL.y,
+                 swing > 0 ? -0.85-swing*1.8 : -2.1, weapon, iceOn, 'D', 0.82);
+    if (a3 && !vet && fighting) // segunda mao no cabo
+      p.ellipse(handL.x, handL.y, 2.5, 2.7, 'P', 4, {seed:511});
+  }
+  if (swing > 0) for (var ai = 0; ai < 9; ai++) { // arco do golpe
+    var aa = swingAngle - ai*0.17;
+    glow.set(handR.x+Math.cos(aa)*19, handR.y+Math.sin(aa)*19,
+             wIce ? 'I' : 'M', 6, 0.5-ai*0.05);
+  }
+  if (iceOn || castK > 0.03) // neve/faíscas de gelo ao redor
+    for (var ni = 0; ni < 7; ni++) {
+      var na = t*1.9 + ni*0.9;
+      glow.set(cx+Math.cos(na)*(15+Math.sin(t*3+ni)*2),
+               torsoTop+5+Math.sin(na)*11-castK*5, 'I', 6,
+               0.3+castK*0.45+((ni%3)*0.08));
+    }
+}
+
 // ---------------------------------------------------------------- personagem
 function robeLike0(pth) { return pth === 'arc' || pth === 'conj'; }
 function rasterize(o) {
@@ -7443,6 +8079,16 @@ function rasterize(o) {
       }
   }
 
+  if (path === 'knight') {
+    drawKnight(p, glow, {
+      dir: dir, sex: o.sex === 'f' ? 'f' : 'm',
+      outfit: o.outfit === 'veterano' ? 'veterano' : 'recruta',
+      addon1: !!o.addon1, addon2: !!o.addon2, addon3: !!o.addon3,
+      weapon: weapon, mastery: mastery, iceOn: !!o.iceOn,
+      moving: moving, walkPhase: walk, castK: castK, swing: swing,
+      emote: o.emote, t: t
+    });
+  } else {
   // ================================================================ costas
   // asas do paladin (atrás de tudo)
   if (path === 'paladin' && has('wings')) {
@@ -8029,7 +8675,7 @@ function rasterize(o) {
     if (swing > 0 || castK > 0.03) { // flecha de luz / disparo
       var fa = bowAngle;
       for (var fli = 0; fli < 5; fli++)
-        glow.set(bowHand.x + 12 + fli*2, bowHand.y-4 + Math.round(Math.tan(fa)*fli*2),
+        glow.set(bowHand.x + 8 + fli*2, bowHand.y-4 + Math.round(Math.tan(fa)*fli*2),
                  'Y', 6, 0.85 - fli*0.09);
     }
     if (!back && castK > 0.05) { // luz sagrada na mão direita
@@ -8041,6 +8687,8 @@ function rasterize(o) {
     }
   }
 
+  } // fim das vocacoes nao-knight
+
   // emote acima da cabeça
   if (o.emote) {
     var eY = headCY - 17 + Math.round(Math.sin(t*3)*1);
@@ -8051,7 +8699,8 @@ function rasterize(o) {
   }
 
   // textura geral (tecido, pele, pelo, couro) — metal fica limpo c/ facetas
-  p.texture(['P','S','H','B','F','L','K'], path === 'knight' ? 0.06 : 0.075, 331);
+  p.texture(path === 'knight' ? ['S','H','L'] : ['P','S','H','B','F','L','K'],
+            path === 'knight' ? 0.05 : 0.075, 331);
 
   // oeste = espelho do leste (como nos sprites clássicos)
   if (dir === 3) {
@@ -8224,10 +8873,12 @@ function castPaladin(id,opening){
   else addFloat(player.px,player.py-0.9,'sem alvo','#ffe9b8');
 }
 function drawPaladin(c,sx,sy,castK){ // substituído pelo renderer pixel quando presente
-  if(typeof drawPixelChar==='function'){ drawPixelChar(ctx,{path:'paladin',dir:c.dir,
-    x:sx+16,y:sy+30,scale:1,colors:activeOutfit('paladin').colors,
-    addon1:activeOutfit('paladin').addon1,addon2:activeOutfit('paladin').addon2,
-    extras:activeOutfit('paladin').extras||[],walkPhase:c.walkPhase,moving:c.moving,
+  if(typeof drawPixelChar==='function'){ const pst=activeOutfit('paladin');
+    drawPixelChar(ctx,{path:'paladin',dir:c.dir,
+    x:sx+16,y:sy+30,scale:1,colors:pst.colors,outfit:pst.outfit,
+    sex:pst.sex==='f'?'f':'m',
+    addon1:pst.addon1,addon2:pst.addon2,addon3:!!pst.addon3,
+    extras:pst.extras||[],walkPhase:c.walkPhase,moving:c.moving,
     castK,swing:attackSwing(),emote:EXT.emote,t:gameTime}); return; }
   ctx.save(); ctx.fillStyle='#f3e5c3'; ctx.fillRect(sx+8,sy+6,16,24);
   ctx.fillStyle='#b8860b'; ctx.fillRect(sx+8,sy+6,16,5); ctx.restore(); }
@@ -8236,7 +8887,7 @@ OUTFITS.paladin=[{id:'paladino',name:'Paladin'},{id:'cruzado',name:'Cruzado'},
   {id:'arqueiro',name:'Arqueiro Real'}];
 OUTFIT_DEFAULTS.paladin={outfit:'paladino',addon1:false,addon2:false,extras:[],
   colors:{head:'#3a2a16',primary:'#e8dcc0',secondary:'#b8860b',detail:'#ffe97a'}};
-const EXTRA_ADDONS={knight:[['horns','Chifres de gelo'],['torncape','Capa rasgada'],['backsword','Espada nas costas']],
+const EXTRA_ADDONS={knight:[], // board do Knight: sem extras (addons 1/2/3 são o visual)
   arc:[['pointyhat','Chapéu pontudo'],['orbs','Orbes orbitando'],['starcloak','Manto estrelado']],
   conj:[['mask','Máscara'],['skullstaff','Cajado caveira'],['shoulderflames','Chamas nos ombros']],
   paladin:[['halo','Halo'],['wings','Asas de luz'],['quiver','Aljava real']]};
@@ -8620,9 +9271,12 @@ onlineHandleMessage=function(text){
   const box=document.createElement('div'); box.id='outfit-extras';
   box.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:6px 0';
   panel.appendChild(box);
-  const refresh=()=>{ const st=outfitState(path); if(!st.extras) st.extras=[];
+  const refresh=()=>{ const list=EXTRA_ADDONS[path]||[];
+    if(!list.length){ box.innerHTML=''; box.style.display='none'; return; }
+    box.style.display='flex';
+    const st=outfitState(path); if(!st.extras) st.extras=[];
     box.innerHTML='<span style="font-size:11px;font-weight:800;color:#cdb98f">ADDONS EXTRAS:</span>'+
-      (EXTRA_ADDONS[path]||[]).map(([id,label])=>
+      list.map(([id,label])=>
         '<label style="font-size:12px;color:#ffe9b8"><input type="checkbox" data-extra="'+id+'"'+
         (st.extras.includes(id)?' checked':'')+'> '+label+'</label>').join('');
     box.querySelectorAll('input').forEach(inp=>inp.onchange=()=>{
@@ -8641,7 +9295,8 @@ onlineHandleMessage=function(text){
 function pixelOpts(c,sx,sy,castK,p){
   const st=activeOutfit(p);
   return {path:p,dir:c.dir,x:sx+16,y:sy+30,scale:1,colors:st.colors,
-    addon1:st.addon1,addon2:st.addon2,extras:st.extras||[],
+    outfit:st.outfit,sex:st.sex==='f'?'f':'m',
+    addon1:st.addon1,addon2:st.addon2,addon3:!!st.addon3,extras:st.extras||[],
     walkPhase:c.walkPhase,moving:c.moving,castK:castK||0,
     swing:Math.max(0,attackSwing()),weapon:KNIGHT.weapon,
     mastery:KNIGHT.mastery,iceOn:KNIGHT.iceOn,
@@ -8704,7 +9359,7 @@ window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,s
   ICE_STATS,drawIceShard,drawIceEruption,drawIceRing,drawIceFan,drawIceChainLink,
   drawIceMist,drawIceSparks,iceGrow,iceCountScale,iceFrameBudget,drawIcePlates,drawKnightWeapon,
   drawHolyCross,drawHollowCore,drawWhiteLion,drawFurTufts,drawArmorPlate,drawCrystalOrnament,AUTO,updateAutoAttack,attackSwing,performKnightAutoAttack,performMageAutoAttack,OUTFITS,OUTFIT_PALETTE,outfitState,outfitDef,openOutfit,closeOutfit,outfitCycle,drawOutfitPreview,drawMage,longPressStart,longPressMove,longPressCancel,get outfitUI(){return outfitUI},get worldPaused(){return worldPaused},get longPress(){return longPress},LONG_PRESS_MS,drawSteelArc,drawFlameRibbon,drawIgniteSeal,drawLeafSeal,drawVine,drawStonePlate,drawPhoenix,drawWorldTree,
-  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie};
+  ONLINE,ONLINE_RELAY,ONLINE_MAX_PLAYERS,onlineJoinRoom,onlineSay,onlineTick,onlineRoster,onlineIsPlayer,onlineHandleMessage,onlineBroadcastState,onlineSend,onlineLocalState,onlineSanitizeState,pixelOpts,OUTFIT_DEFAULTS,setChatOpen,drawSpeechBubble,drawOnlineLabels,EXT,CHAR,summonMob,clearSummons,setPk,partyInvite,usePotion,gainXp,sfx,castPaladin,drawPaladin,MOB_DEFS,EXTRA_ADDONS,toggleDebugMenu,pickupLootAt,playerDie};
 
 </script>
 </body>
