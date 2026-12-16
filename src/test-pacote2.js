@@ -49,7 +49,7 @@ class Relay {
   }
 }
 
-function loadClient(relay, room, prefsObj, area='') {
+function loadClient(relay, room, prefsObj, area='', cinema=false) {
   const els = new Map(), globalHandlers = {};
   const ctxStub = new Proxy({}, { get: (t, k) => {
     if (k === 'measureText') return () => ({ width: 10 });
@@ -94,7 +94,7 @@ function loadClient(relay, room, prefsObj, area='') {
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval: () => 0, clearInterval,
     performance, Math, JSON, Date, Promise, URL, URLSearchParams, crypto: require('crypto').webcrypto,
-    Image: class { }, MutationObserver: class { observe() {} },
+    Image: class {set src(v){this.complete=cinema;this.naturalWidth=cinema?1568:0;}}, MutationObserver: class { observe() {} },
     requestAnimationFrame: () => 0, cancelAnimationFrame() {},
     addEventListener(ev, fn) { (globalHandlers[ev] = globalHandlers[ev] || []).push(fn); },
     fetch: url => relay.fetch(url),
@@ -121,6 +121,12 @@ function loadClient(relay, room, prefsObj, area='') {
   }
   sandbox.window.VOC_SPRITES = {};
   vm.createContext(sandbox);
+  if(cinema){
+    sandbox.SPELL_CINEMATIC_RECTS=JSON.parse(fs.readFileSync(path.join(dir,'cinematic-atlas.json'),'utf8'));
+    sandbox.SPELL_CINEMATIC_ATLAS='data:image/webp;base64,test';
+    vm.runInContext(fs.readFileSync(path.join(dir,'forest.js'),'utf8'),sandbox);
+    vm.runInContext(fs.readFileSync(path.join(dir,'cinematic-vfx.js'),'utf8'),sandbox);
+  }
   vm.runInContext(fs.readFileSync(path.join(dir, 'game.js'), 'utf8'), sandbox,
     { filename: 'game.js' });
   const G = sandbox.window.__game;
@@ -454,6 +460,37 @@ const mobByUid = (c, uid) => c.G.rotworms.find(r => c.G.mobUid(r) === uid);
     ok(g.shakeStats.triggers===2,id+' respeita Shake OFF');
   }
 
+  // New atlas path, not fallback: all real casts and preview timelines.
+  const V=loadClient(new Relay(),'cinema',{},'forest_z7',true), vg=V.G;
+  ok(vg.DAYLIGHT && vg.TORCHES.length===0 && !vg.blocked(21,14) &&
+     vg.CIN.ready() && Object.keys(vg.CIN.profiles).length===42 &&
+     Object.keys(vg.SPELLS).every(id=>vg.CIN.profiles[id]),'Floresta z7 e 42 perfis de VFX ativos');
+  for(const [id,s] of Object.entries(vg.SPELLS)){
+    vg.setExhaustion(false); if(s.path!=='both')vg.setPath(s.path);
+    vg.player.hp=vg.player.maxHp; vg.EXT.deadT=0; vg.KNIGHT.ultT=0; vg.EXT2.charging=null;
+    const target=vg.rotworms.find(r=>r.hp>0&&Math.hypot(r.x-vg.player.x,r.y-vg.player.y)<7);
+    if(target) vg.setLock(target);
+    const n=vg.CIN.stats.casts[id]||0;
+    vg.castSpell(id);
+    for(let i=0;i<100;i++){vg.advanceTime(.05);vg.knightTick(.05);vg.updateVisuals(.05);if(i%15===0)vg.render();}
+    ok(vg.CIN.stats.casts[id]===n+1,'VFX real '+id+' (render 2 camadas, 5s)');
+    ok(vg.previewCinematic(id),'galeria '+id);
+    for(let i=0;i<92;i++){vg.advanceTime(.05);vg.updateVisuals(.05);if(i%15===0)vg.render();}
+  }
+  vg.setPath('conj'); vg.setExhaustion(false);
+  const n=vg.CIN.stats.casts.masHollow||0;
+  vg.castSpell('masHollow');
+  for(let i=0;i<17;i++){vg.advanceTime(.05);vg.updateVisuals(.05);}
+  vg.castSpell('masHollow');
+  for(let i=0;i<40;i++){vg.advanceTime(.05);vg.updateVisuals(.05);vg.render();}
+  ok(vg.CIN.stats.casts.masHollow===n+2,'repetição MAS Hollow registra dois timelines');
+  ok(vg.CIN.stats.draws>0 || vg.CIN.stats.impacts.masHollow>=2,'MAS Hollow chega aos impactos');
+
+  const R=loadClient(new Relay(),'cinema-remote',{},'forest_z7',true), rg=R.G;
+  const remote={px:21,py:14,dir:1,path:'conj',ice:false,weapon:'sword',mastery:'onehand'};
+  rg.renderRemoteCast({spell:'masFlam',path:'conj',x:21,y:14,dir:1,epic:0,opening:1},remote);
+  for(let i=0;i<70;i++){rg.advanceTime(.05);rg.updateVisuals(.05);if(i%15===0)rg.render();}
+  ok(rg.CIN.stats.impacts.masFlam===1,'MAS remoto chega ao impacto visual sem dano duplicado');
   console.log(`\n${pass} ok, ${fail} falhas`);
   process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

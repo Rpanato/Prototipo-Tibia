@@ -33,4 +33,5 @@ def build_areas():
         result[key] = dict(crop=[x0,y0,x0+35,y0+27,areas[key]['rect'][4]],
                            blocking=[''.join('.' if (x,y) in seen else '#' for x in range(36))
                                      for y in range(28)], spawns=homes[2:])
+    result["forest_z7"] = json.load(open("forest-area.json"))
     return json.dumps(result)

@@ -15,7 +15,7 @@ if(window.AREA_MAPS){
       if(cell.length===2 && /^56[34]/.test(cell[1][0]) && MAP.blocking[y][x]==='#') walls.push(cell);
     }));
     Object.assign(MAP,area);
-    MAP.tiles=area.blocking.map((row,y)=>Array.from(row,(ch,x)=>{
+    if(!area.daylight) MAP.tiles=area.blocking.map((row,y)=>Array.from(row,(ch,x)=>{
       const pool=ch==='#'?walls:floors;
       return pool[(x*37+y*53+x*y*7+area.crop[0])%pool.length];
     }));
@@ -27,6 +27,7 @@ if(window.AREA_MAPS){
     location.assign(url.href);
   };
 }
+const DAYLIGHT=!!MAP.daylight;
 const TILE = 32;
 // Câmera adaptativa: retrato de celular vê 13x19 sqm (tela de jogo alta, estilo
 // ARPG mobile); desktop/paisagem mantém o clássico 15x11. Só muda quantos sqm
@@ -113,6 +114,23 @@ function savePrefs(){
 // ---- origem dos efeitos: próprio player completo, outros players simplificados ----
 // API: castSpell(id,{origin:'other'}) ou withEffectOrigin('other',fn). Em guerra lotada,
 // a magia dos outros nasce com menos partículas/glow e prioridade menor no orçamento.
+const CIN=window.SpellCinema||null;
+function cinematicReplacing(){return !!(CIN&&CIN.current&&CIN.ready());}
+function cinematicStart(id,opts={}){
+  if(!CIN||!CIN.profiles[id])return null;
+  const [dx,dy]=dirVec();
+  const target=opts.target===undefined?locked:opts.target;
+  return CIN.start(id,{time:gameTime,x:player.px,y:player.py,dx,dy,target,
+    tx:target?.x,ty:target?.y,origin:effectOrigin,ice:KNIGHT.iceOn,weapon:KNIGHT.weapon,
+    follow:SPELLS[id]?.group!=='attack',...opts});
+}
+function cinematicScope(record,fn){return CIN&&record?CIN.scope(record,fn):fn();}
+function cinematicImpact(data={}){
+  if(!CIN||!CIN.current)return;
+  const e=CIN.current;
+  CIN.impact(e,gameTime,data);
+  if(CIN.ready()&&['hollowBoom','mortRain'].includes(e.id)&&e.impactCount===1&&e.origin!=='other'&&lastCast.streak>1)addShake(e.id==='kChains'?1.8:3.6,.28);
+}
 let effectOrigin='self'; // 'self' | 'other'
 let otherFxCounter=0;
 function isOtherFx(){ return effectOrigin==='other'; }
@@ -664,6 +682,7 @@ function addHitStop(dur=0.04){ if(isOtherFx())return; hitStopT=Math.max(hitStopT
 const FLOW_SHAPE={fire:'ember',hollow:'voidmote',mort:'blood',energy:'spark',
   ice:'shard',holy:'mote',earth:'droplet'};
 function spawnFlow(tiles,kind,opts={}){
+  if(cinematicReplacing()) return null;
   if(!tiles||!tiles.length) return null;
   if(flows.length>=12) flows.shift();
   const seed=(opts.seed??currentCastSeed)>>>0;
@@ -853,6 +872,7 @@ function drawProceduralFlame(cx,baseY,w,h,seed,alpha){
 }
 // plantas carnívoras do gran mas tera: nascem do campo alcançável e mordem
 function spawnCarnivorousPlants(tiles,opening=true){
+  if(cinematicReplacing()) return null;
   const cap=quality==='alto'?5:quality==='medio'?4:3; // jardim: mandíbula é UMA espécie, não o campo todo
   const sorted=tiles.slice().sort((a,b)=>(a[2]??0)-(b[2]??0));
   const step=Math.max(1,Math.floor(sorted.length/Math.max(1,cap)));
@@ -935,7 +955,8 @@ function drawHollowDistortion(camX,camY){
 }
 
 // ===== OBJETOS-ASSINATURA POR ELEMENTO (silhueta antes de cor/bloom) =====
-function spawnLink(pts,opts={}){ // VIS: caminho de nós ligados por arcos
+function spawnLink(pts,opts={}){
+  if(cinematicReplacing()) return null; // VIS: caminho de nós ligados por arcos
   if(!pts||pts.length<2) return null;
   if(links.length>=16) links.shift();
   const l={pts:pts.map(p=>[p[0],p[1]]),t:-(opts.delay??0),dur:opts.dur??0.9,
@@ -998,7 +1019,8 @@ function drawLinks(camX,camY){
   }
   ctx.globalAlpha=1;
 }
-function spawnHex(x,y,opts={}){ // SAN: geometria limpa convergindo
+function spawnHex(x,y,opts={}){
+  if(cinematicReplacing()) return null; // SAN: geometria limpa convergindo
   if(hexes.length>=10) hexes.shift();
   const h={x,y,t:-(opts.delay??0),dur:opts.dur??0.9,r:opts.r??1.1,
     contract:opts.contract!==false,seed:(opts.seed??currentCastSeed)>>>0,origin:effectOrigin};
@@ -1041,6 +1063,7 @@ function spawnRift(x,y,opts={}){ // HOLLOW: uma fenda viva, forma muda a cada fr
     mode:opts.mode||'rupture',vx:opts.vx??0,vy:opts.vy??0,
     follow:!!opts.follow,seed:(opts.seed??currentCastSeed)>>>0,origin:effectOrigin,
     live:{aspect:0.7,angle:0,skew:0,radius:0,phase:0}};
+  r.cinematic=cinematicReplacing();
   rifts.push(r); identityStats.rifts++; return r;
 }
 function riftShapeAt(r,time){ // parâmetros vivos: nunca dois frames iguais
@@ -1141,11 +1164,13 @@ function drawRifts(camX,camY){
     const shape=riftShapeAt(r,gameTime+r.seed%17);
     r.live={aspect:shape.aspect,angle:shape.angle,skew:shape.skew,
       radius:shape.radius,phase:shape.p};
+    if(r.cinematic) continue; // the refraction still uses the evolving silhouette
     drawRiftShape(cx,cy,shape,r.seed,gameTime+r.seed%17,0.97);
     hollowLens(cx,cy-shape.radius*0.22,shape.radius,Math.sin(Math.PI*shape.p));
   }
 }
-function spawnSerpent(pts,opts={}){ // FLAM: corpo de línguas seguindo um caminho vivo
+function spawnSerpent(pts,opts={}){
+  if(cinematicReplacing()) return null; // FLAM: corpo de línguas seguindo um caminho vivo
   if(!pts||pts.length<2) return null;
   if(serpents.length>=10) serpents.shift();
   const sp={pts:pts.map(p=>[p[0],p[1]]),t:-(opts.delay??0),dur:opts.dur??1.05,
@@ -1189,7 +1214,7 @@ function spawnManifest(type,x,y,opts={}){
     enchant:opts.enchant??(typeof KNIGHT!=='undefined'&&KNIGHT.iceOn),
     gran:!!opts.gran,targets:opts.targets??null,absorbed:opts.absorbed??0,
     seed:(opts.seed??currentCastSeed)>>>0,origin:effectOrigin};
-  manifests.push(m);
+  if(!cinematicReplacing()) manifests.push(m);
   manifestationStats.spawned[type]=(manifestationStats.spawned[type]||0)+1;
   return m;
 }
@@ -2153,6 +2178,7 @@ function addFloat(x,y,text,color,opts={}){
 }
 // cada sqm ganha sub-elementos próprios (posição/altura/atraso) — vizinhos nunca idênticos
 function spawnTileFx(x,y,kind,opts={}){
+  if(cinematicReplacing()) return null;
   const cap=budget().tileFx;
   const prio=fxPrio(opts.prio??1);
   if(tileFx.length>=cap && !evictLowest(tileFx,f=>f.prio??1,prio)) return;
@@ -2190,6 +2216,7 @@ function spawnLight(x,y,color,radius=2.2,dur=0.7){
     isOtherFx()?0.45:0.85,dur,fxPrio(2));
 }
 function spawnSigil(x,y,opts={}){
+  if(cinematicReplacing()) return null;
   // BÍBLIA: sigilo é assinatura de MORT. Arcanista usa geometria própria
   // (nós VIS / hexágonos SAN); Conjurador ocupa com matéria, sem sigilo de abertura.
   if(opts.style!=='satanic'||opts.manifest!=='sigilo-gigante'){ identityStats.sigilsCut++; return null; } // sigilo SÓ no mas mort
@@ -2199,6 +2226,7 @@ function spawnSigil(x,y,opts={}){
     follow:!!opts.follow,contract:opts.contract??0,style:opts.style||'rune',origin:effectOrigin});
 }
 function spawnHand(x,y,color,kind='mort'){
+  if(cinematicReplacing()) return null;
   if(kind!=='mort'){ identityStats.handsCut++; return; } // mão esquelética = MORT, nunca hollow
   // mãos de outros players: metade nasce (custo alto por unidade)
   if(isOtherFx()&&(++otherFxCounter%2===0)) return;
@@ -2231,6 +2259,7 @@ function channelParticles(tx,ty,colors,count=20,shape='mote'){
 }
 // brasas/faíscas/cinzas subindo dos sqm do campo, com velocidade própria por elemento
 function fieldParticles(tiles,colors,mode='rise',shape='mote',kind=null){
+  if(cinematicReplacing()) return null;
   if(!colors) return;
   if(kind&&kindClass(kind)==='arc'&&kind!=='earth') return; // dust nasce do objeto, não preenche área
   // fim do 'rise' universal: brasa sobe (fire), veneno borbulha (earth), sangue cai (mort)
@@ -2244,6 +2273,7 @@ function fieldParticles(tiles,colors,mode='rise',shape='mote',kind=null){
   }
 }
 function burstParticles(x,y,colors,count=12,speed=2.2,shape='mote'){
+  if(cinematicReplacing())count=Math.min(count,5);
   count=Math.max(2,Math.round(count*0.65*(isOtherFx()?0.45:1)));
   for(let i=0;i<count;i++){
     const a=Math.random()*Math.PI*2, v=speed*(0.4+Math.random()*0.9);
@@ -2278,7 +2308,7 @@ let lightOn=true, utevoT=0; const UTEVO_DUR=25;
 const dynLights=[]; // pulsos temporários {x,y,rgb,radius,intensity,t,dur,prio,origin}
 const lightStats={sources:0,gridCells:0,torches:0};
 // tochas decorativas em sqm caminhável encostado na parede (dx,dy = rumo da parede)
-const TORCHES=[
+const TORCHES=DAYLIGHT?[]:[
   {x:19,y:13,dx:-1,dy:0},{x:31,y:13,dx:1,dy:0},{x:19,y:15,dx:-1,dy:0},
   {x:29,y:5,dx:-1,dy:0},{x:9,y:13,dx:1,dy:0},{x:14,y:8,dx:-1,dy:0},
   {x:24,y:25,dx:-1,dy:0},{x:21,y:3,dx:1,dy:0}];
@@ -2415,7 +2445,7 @@ function drawLighting(camX,camY){
     const pd=Math.hypot(wx-player.px,wy-player.py);
     const room=0.92+hash2(Math.floor(wx/6),Math.floor(wy/6),7331)*0.16; // variação por sala
     const ambK=Math.max(0.55,1.06-pd*0.045)*room*(1-roomDarken*0.45);
-    const amb=[0.34*ambK,0.315*ambK,0.40*ambK]; // penumbra escurece longe do jogador
+    const amb=DAYLIGHT?[0.94,0.96,0.85]:[0.34*ambK,0.315*ambK,0.40*ambK]; // penumbra escurece longe do jogador
     const lr=_sampleLight(grid,grid.r,fx,fy), lgv=_sampleLight(grid,grid.g,fx,fy), lb=_sampleLight(grid,grid.b,fx,fy);
     const mr=Math.max(0.03,Math.min(1,amb[0]+lr*0.82));
     const mg=Math.max(0.03,Math.min(1,amb[1]+lgv*0.82));
@@ -2436,13 +2466,13 @@ function drawLighting(camX,camY){
   ctx.drawImage(lightTintCanvas,dx,dy,dw,dh);
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
-  if(!_vignetteGrad){
+  if(!DAYLIGHT&&!_vignetteGrad){
     _vignetteGrad=ctx.createRadialGradient(VIEW_PX_W/2,VIEW_PX_H/2,VIEW_PX_H*0.34,
       VIEW_PX_W/2,VIEW_PX_H/2,VIEW_PX_H*0.86);
     _vignetteGrad.addColorStop(0,'rgba(4,2,10,0)');
     _vignetteGrad.addColorStop(1,'rgba(4,2,10,0.44)');
   }
-  ctx.fillStyle=_vignetteGrad; ctx.fillRect(0,0,VIEW_PX_W,VIEW_PX_H);
+  if(!DAYLIGHT){ctx.fillStyle=_vignetteGrad; ctx.fillRect(0,0,VIEW_PX_W,VIEW_PX_H);}
   ctx.restore();
   ctx.imageSmoothingEnabled=true;
   // suporte da tocha por cima da escuridão; a chama vive na camada fx (bloom contido)
@@ -2461,7 +2491,7 @@ function drawLighting(camX,camY){
 // Poeira só dentro da luz, um vento só (capa/chama/motes), tocha que deita,
 // hollow sugando o ar, goteira com endereço, silêncio pós-mas, terra com memória.
 const ambMotes=[], ambPuffs=[], groundMarks=[];
-const DRIP_POINTS=[[20,12],[26,18],[30,6],[14,9],[24,25],[9,13]]
+const DRIP_POINTS=(DAYLIGHT?[]:[[20,12],[26,18],[30,6],[14,9],[24,25],[9,13]])
   .filter(([x,y])=>!blocked(x,y)).map(([x,y],i)=>({x,y,t:1.2+i*1.7,period:3.4+i*0.9,drop:null,ring:0}));
 function windAt(x,y){
   const t=performance.now()/1000;
@@ -2470,7 +2500,7 @@ function windAt(x,y){
   return [Math.cos(a)*0.16*gust,Math.sin(a)*0.07*gust,gust];
 }
 function lightApprox(x,y){
-  let v=0.10;
+  let v=DAYLIGHT?0.86:0.10;
   const pd=Math.hypot(x-player.px,y-player.py);
   v+=Math.max(0,1-pd/(utevoT>0?6.8:3.4))*(utevoT>0?1.05:0.55);
   for(const t of TORCHES){ const d=Math.hypot(x-t.x,y-t.y); v+=Math.max(0,1-d/4.3)*0.85; }
@@ -3372,6 +3402,7 @@ function spawnCloud(x,y,opts={}){
 }
 function spawnBolt(x,y,opts={}){ return null; } // raio do céu aposentado: VIS conecta
 function spawnBeam(x0,y0,x1,y1){
+  if(cinematicReplacing()) return null;
   if(beams.length>=CAPS.beams) beams.shift();
   beams.push({x0,y0,x1,y1,t:0,dur:0.55,seed:Math.random()*1000});
 }
@@ -3697,6 +3728,7 @@ function drawOrbs(camX,camY){
   // HOVER com objeto-assinatura: nó VIS, hexágono SAN, broto TERA, cristal FRIGO,
   // serpente FLAM, fenda HOLLOW, marca MORT. Esfera genérica proibida.
   for(const o of orbs){
+    if(o.cinematic&&CIN?.ready())continue;
     const el=ELEMENTS[o.kind]||ELEMENTS.energy;
     const grow=o.phase==='grow'?0.25+0.75*easeOutBack(o.t/o.growDur):1;
     const cx=(o.x-camX)*TILE+16, cy=(o.y-camY)*TILE+16;
@@ -3772,6 +3804,7 @@ function drawOrbs(camX,camY){
 }
 // aura grudada no personagem: posição sempre derivada do player (segue andando)
 function spawnAura(kind,color,dur=1.3){
+  if(cinematicReplacing()) return null;
   if(auras.length>=CAPS.auras) auras.shift();
   auras.push({kind,color,t:0,dur,seed:Math.random()*1000,
     get x(){return player.px;}, get y(){return player.py;}});
@@ -4101,6 +4134,7 @@ function knightDamage(r,phys,opts={}){
   return p+ice;
 }
 function knightHitTiles(tiles,a,b,opts={}){
+  cinematicImpact({tiles});
   const set=new Set(tiles.map(([x,y])=>x+','+y)); let hits=0;
   for(const r of aliveMobs()){
     const rad=(r.size||1)-1; let inside=set.has(r.x+','+r.y);
@@ -4169,6 +4203,7 @@ function castKnight(id,opening){
       const targets=aliveMobs().filter(r=>cheb(r,player)<=7)
         .sort((a,b)=>(inLine(b)-inLine(a))||(cheb(a,player)-cheb(b,player))).slice(0,3);
       KNIGHT.stats.throwTargets=targets.length;
+      if(CIN?.current){CIN.current.targetPoints=targets; if(targets.length)CIN.current.target=targets[targets.length-1];}
       const far=targets.length?targets[targets.length-1]:null;
       const tdx=far?Math.sign(far.x-player.x):dx, tdy=far?Math.sign(far.y-player.y):dy;
       const dist=far?Math.max(1,cheb(far,player)):4;
@@ -4205,6 +4240,8 @@ function castKnight(id,opening){
     case 'kChains': { // Correntes de Gelo: controle/lentidão forte em volta
       const tiles=propagateTiles(squareTiles(player.x,player.y,4),player.x,player.y,4);
       const set=new Set(tiles.map(([x,y])=>x+','+y)); let n=0;
+      cinematicImpact({tiles,targets:aliveMobs().filter(r=>set.has(r.x+','+r.y))});
+      addShake(1.5,0.2);
       for(const r of aliveMobs()) if(set.has(r.x+','+r.y)){
         const m=spawnManifest('iceChains',r.px,r.py-0.2,{dur:2.6,scale:r.size||1});
         m.mob=r; knightDamage(r,randRange(30,50),{slow:[0.35,3.5],spell:true}); n++; }
@@ -4226,7 +4263,8 @@ function castKnight(id,opening){
         if(blocked(nx,ny))break;
         if(aliveMobs().some(r=>r.x===nx&&r.y===ny))break;
         tx=nx;ty=ny;steps=i; }
-      if(steps===0){ addFloat(player.px,player.py-0.9,'Marcha bloqueada','#bdeaff'); break; }
+      if(CIN?.current)CIN.current.dashSteps=steps;
+      if(steps===0){ if(CIN?.current)CIN.current.buffEnd=gameTime; addFloat(player.px,player.py-0.9,'Marcha bloqueada','#bdeaff'); break; }
       for(let i=0;i<=steps;i++)
         spawnManifest('frostTrail',player.x+dx*i,player.y+dy*i+0.28,{dur:1.1,scale:1,delay:i*0.05});
       KNIGHT.dash={fx:player.px,fy:player.py,tx,ty,t:0,dur:0.24};
@@ -4538,6 +4576,7 @@ function propagateTiles(shape,ox,oy,maxSteps){
   return out;
 }
 function hitTiles(id,tiles,a,b,color,opts={}){
+  cinematicImpact({tiles});
   const set=new Set(tiles.map(([x,y])=>x+','+y)); let hits=0,handCount=0;
   for(const r of aliveMobs()){
     const rad=(r.size||1)-1; let inside=set.has(r.x+','+r.y);
@@ -4552,6 +4591,7 @@ function hitTiles(id,tiles,a,b,color,opts={}){
 }
 // preenchimento visual de cada sqm + ondulação a partir do centro
 function fillTiles(tiles,kind,opts={}){
+  if(cinematicReplacing()) return null;
   if(kind==='hollow') return; // uma fenda viva, nunca cópia por SQM
   for(const [x,y,propDist] of tiles){
     // ripple pela distância de PROPAGAÇÃO: a onda chega atrasada atrás da porta
@@ -4575,6 +4615,7 @@ function castStrike(id,cfg,opening){
   const [dx,dy]=dirVec();
   const tx=target?target.x:player.x+dx*2, ty=target?target.y:player.y+dy*2;
   faceTile(tx,ty);
+  if(CIN?.current){CIN.current.tx=tx;CIN.current.ty=ty;[CIN.current.dx,CIN.current.dy]=dirVec();}
   const el=ELEMENTS[cfg.kind]||ELEMENTS.energy;
   const objScale=target?(target.size||1):1; // objeto escala com o alvo; área não
   if(opening){ // sem sigilo de abertura: sigilo é exclusividade do mas mort
@@ -4586,6 +4627,7 @@ function castStrike(id,cfg,opening){
     spawnLight(player.px,player.py,el.glow,1.0,0.55);
   }
   const orb=spawnOrb({kind:cfg.kind,target,tx,ty,small:!opening,onHit:(hx,hy)=>{
+    cinematicImpact({x:hx,y:hy});
     const ix=Math.round(hx), iy=Math.round(hy);
     const t=target&&target.hp>0?target:null;
     if(cfg.kind==='energy'){ // nó arcano: UM ponto marca o alvo, arco curto fecha (rede é do mas)
@@ -4635,6 +4677,7 @@ function drawBeamFx(hx,hy){ // feixe vertical fino do SAN (precisão, não colun
 }
 function castHur(id,cfg,opening){
   faceLocked();
+  if(CIN?.current)[CIN.current.dx,CIN.current.dy]=dirVec();
   const tiles=propagateTiles(hurTiles(cfg.widths),player.x,player.y,cfg.widths.length);
   const tileSet=new Set(tiles.map(([x,y])=>x+','+y));
   const el=ELEMENTS[cfg.kind]||ELEMENTS.energy;
@@ -4740,6 +4783,8 @@ function castArea(id,cfg,opening){
   const anticipation=opening?anticipationFor(0.2):0;
   // mort gran sem sigilo: ferida espiritual é a manifestação (sigilo só no mas)
   const impact=()=>{
+    if(CIN?.current){CIN.current.hitX=cx;CIN.current.hitY=cy;}
+    if(cfg.kind==='ice')addShake(1.5,0.18);
     if(opening&&kindClass(cfg.kind)==='conj'){ const dist=Math.max(Math.abs(cx-player.x),Math.abs(cy-player.y));
       addShake(Math.max(1.4,3.1-dist*0.35),0.22); addHitStop(0.032); } // gran frigo: ruptura limpa, sem tremer
     if(cfg.kind==='ice'){ // placa única facetada aprisionando: cresce junto, quebra junto
@@ -4827,6 +4872,7 @@ function castSpell(id,opts={}){
       a:LEVEL/3+ML*4+7,b:LEVEL/3+ML*5+7},opening); break;
     case 'visLux': { // linha de circuito: nós ao longo do caminho, para na parede
       faceLocked();
+      if(CIN?.current)[CIN.current.dx,CIN.current.dy]=dirVec();
       const [dx,dy]=dirVec(); const tiles=[];
       for(let i=1;i<=6;i++){ const tx=player.x+dx*i,ty=player.y+dy*i;
         if(blocked(tx,ty)) break; tiles.push([tx,ty,i]); }
@@ -5818,7 +5864,7 @@ function drawKnight(c,sx,sy,castK){
     drawIceSparks(cx-13,sy-6,20,0.85,0xADD01,gameTime,6);
     drawIceSparks(cx+13,sy-6,20,0.85,0xADD02,gameTime+2,6);
     drawIceSparks(cx,sy-14,16,0.7,0xADD03,gameTime+4,5); });
-  if(KNIGHT.armorT>0) drawMagic(fxTop,()=>drawIcePlates(cx,sy+16,0.95,gameTime,false,KNIGHT.iceOn));
+  if(KNIGHT.armorT>0&&!CIN?.ready()) drawMagic(fxTop,()=>drawIcePlates(cx,sy+16,0.95,gameTime,false,KNIGHT.iceOn));
   if(KNIGHT.ultT>0&&enchant) drawMagic(fxTop,()=>{ // lâminas da estátua glacial
     drawIceShard(cx-17,sy+31,46,7.5,-Math.PI/2-0.38,0.96,0x57A7A,{});
     drawIceShard(cx+17,sy+31,46,7.5,-Math.PI/2+0.38,0.96,0x57A7B,{});
@@ -6359,6 +6405,7 @@ function initOnline(){
   onlineJoinRoom(onlineRoomFromUrl()||onlineRand(6));
 }
 
+function cinematicState(){return {time:gameTime,player,quality,armor:KNIGHT.armorT,shield,iceOn:KNIGHT.iceOn,lux:utevoT,drawWeapon:(x,y,a,len,weapon,ice)=>drawKnightWeapon(x,y,a,len,weapon,ice)};}
 function render(){
   lastDrawOrder=[];
   ctx=mainCtx;
@@ -6371,6 +6418,7 @@ function render(){
   for(let pass=0;pass<2;pass++){
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
       if(x<0||y<0||x>=MAP.w||y>=MAP.h)continue;
+      if(DAYLIGHT&&window.ForestSurface){window.ForestSurface.drawTile(ctx,MAP.terrain[y][x],x,y,(x-camX)*TILE,(y-camY)*TILE,pass);continue;}
       const cell=MAP.tiles[y][x];
       cell.forEach(([key,w,h,sx,sy],idx)=>{
         if((pass===0)!==(idx===0))return;
@@ -6383,6 +6431,7 @@ function render(){
   lastDrawOrder.push('effects');
   ICE_STATS.frameShards=0; // contagem honesta de shards do frame (chão+topo)
   drawMagic(fxGround,()=>{ // magia de chão: camada fx (bloom), composta sob as criaturas
+    if(CIN)CIN.draw(ctx,camX,camY,cinematicState(),'ground');
     drawResidues(camX,camY);
     drawTileFx(camX,camY);
     drawSigils(camX,camY);
@@ -6487,7 +6536,7 @@ function render(){
         ctx.drawImage(vocSheet,v[0],v[1],v[2],v[3],-v[2]/2,-v[3],v[2],v[3]);
         ctx.restore();
       }
-      if(shield>0) drawMagic(fxTop,()=>{
+      if(shield>0&&!CIN?.ready()) drawMagic(fxTop,()=>{
         if(shieldKind==='arc') drawNodeNetwork(sx+16,sy+12,0.95,performance.now()/1000,7);
         else drawOrbitShards(sx+16,sy+12,0.95,gameTime,4242); // espaço deformado orbitando
       });
@@ -6509,6 +6558,7 @@ function render(){
     drawParticles(camX,camY);
     drawOrbs(camX,camY);
     drawAuras(camX,camY);
+    if(CIN)CIN.draw(ctx,camX,camY,cinematicState(),'top');
     drawFlashes();
   });
   ctx.drawImage(fxTop.canvas,0,0,VIEW_PX_W,VIEW_PX_H);
@@ -9387,6 +9437,7 @@ EXT.sfx=sfx;
 // --- Paladin ---
 function castPaladin(id,opening){
   faceLocked();
+  if(CIN?.current)[CIN.current.dx,CIN.current.dy]=dirVec();
   if(id==='pHeal'){ const heal=Math.min(player.maxHp-player.hp,randRange(55,85));
     player.hp+=heal; spawnAura('heal','#ffe97a',1.35);
     addFloat(player.px,player.py-0.9,'+'+heal,'#ffe97a'); sfx('heal'); return; }
@@ -9402,7 +9453,11 @@ function castPaladin(id,opening){
   // exori san / divine missile: projétil sagrado no alvo travado
   const t=acquireTarget(7,true);
   sfx('arrow');
-  if(t){ damageRotworm(t,randRange(45,80),'#ffe97a','holy',8); }
+  if(t){
+    if(CIN?.current)CIN.current.target=t;
+    const hit=()=>{cinematicImpact({x:t.px,y:t.py}); if(t.hp>0) damageRotworm(t,randRange(45,80),'#ffe97a','holy',8);};
+    if(CIN?.ready())schedulePending(id==='pSan'?0.24:0.30,hit);else hit();
+  }
   else addFloat(player.px,player.py-0.9,'sem alvo','#ffe9b8');
 }
 function drawPaladin(c,sx,sy,castK){ // substituído pelo renderer pixel quando presente
@@ -9948,6 +10003,7 @@ function epicAnticipation(id){
   return 0.26*(p==='arc'?1.45:0.62);
 }
 function epicChargeFx(x,y,kind){
+  if(cinematicReplacing()){ addDynLight(x,y,ELEMENT_LIGHT[kind]||[255,230,190],3.6,0.85,EPIC_CHARGE+0.1,2);return; }
   const el=ELEMENTS[kind]||ELEMENTS.energy;
   const n=(quality==='alto'?16:quality==='medio'?12:9)*(isOtherFx()?1.5:1);
   for(let i=0;i<n;i++){
@@ -9965,8 +10021,8 @@ function epicChargeFx(x,y,kind){
 }
 function epicImpactFx(x,y,kind,spellId){
   const el=ELEMENTS[kind]||ELEMENTS.energy;
-  burstParticles(x,y-0.3,el.parts,20,3.6,el.dust);
-  spawnFlash(el.glow,0.5,0.3);
+  if(!cinematicReplacing()){burstParticles(x,y-0.3,el.parts,20,3.6,el.dust);
+  spawnFlash(el.glow,0.5,0.3);}
   spawnLight(x,y,el.glow,2.3,0.9);
   addDynLight(x,y,ELEMENT_LIGHT[kind]||[255,230,190],4.6,1.05,0.9,2);
   if(['fire','earth','mort','hollow'].includes(kind))
@@ -10115,7 +10171,7 @@ function pkAreaHit(tiles,a,b,opts={}){
 }
 const _hitTiles=hitTiles;
 hitTiles=function(id,tiles,a,b,color,opts={}){
-  if(isOtherFx()) return 0; // animação remota nunca causa dano duplicado
+  if(isOtherFx()){cinematicImpact({tiles});return 0;} // visual remoto sem dano duplicado
   const prev=EXT2.currentSpell; EXT2.currentSpell=id;
   try{
     const hits=_hitTiles(id,tiles,a,b,color,opts);
@@ -10124,7 +10180,7 @@ hitTiles=function(id,tiles,a,b,color,opts={}){
 };
 const _knightHitTiles=knightHitTiles;
 knightHitTiles=function(tiles,a,b,opts={}){
-  if(isOtherFx()) return 0;
+  if(isOtherFx()){cinematicImpact({tiles});return 0;}
   const hits=_knightHitTiles(tiles,a,b,opts);
   return hits+pkAreaHit(tiles,a,b,{kind:KNIGHT.iceOn?'ice':'steel'});
 };
@@ -10157,11 +10213,11 @@ knightDamage=function(r,phys,opts={}){
 // captura spell/épica em impactos atrasados e orbes (exori persegue o lock)
 const _schedulePending=schedulePending;
 schedulePending=function(t,fn){
-  const spell=EXT2.currentSpell, epic=EXT2.epicActive;
+  const spell=EXT2.currentSpell, epic=EXT2.epicActive, cinematic=CIN?.current;
   _schedulePending(t,()=>{
     const ps=EXT2.currentSpell, pe=EXT2.epicActive;
     EXT2.currentSpell=spell; EXT2.epicActive=epic;
-    try{ return fn(); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
+    try{ return cinematicScope(cinematic,fn); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
   });
 };
 const _spawnOrb=spawnOrb;
@@ -10169,12 +10225,14 @@ spawnOrb=function(cfg){
   const orb=_spawnOrb(cfg);
   orb.casterX=player.px; orb.casterY=player.py; orb.casterDir=player.dir;
   orb.spellId=EXT2.currentSpell;
+  const cinematic=CIN?.current;
+  if(cinematic){cinematic.orb=orb;orb.cinematic=true;cinematic.target=orb.target;}
   if(cfg.onHit){
     const orig=cfg.onHit, spell=EXT2.currentSpell, epic=EXT2.epicActive;
     orb.onHit=(hx,hy)=>{
       const ps=EXT2.currentSpell, pe=EXT2.epicActive;
       EXT2.currentSpell=spell; EXT2.epicActive=epic;
-      try{ return orig(hx,hy); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
+      try{ return cinematicScope(cinematic,()=>orig(hx,hy)); } finally { EXT2.currentSpell=ps; EXT2.epicActive=pe; }
     };
   }
   return orb;
@@ -10189,7 +10247,13 @@ orbHoverPos=function(orb){
   return _orbHoverPos(orb);
 };
 // --- cast: broadcast + épica (carga -> silêncio -> cast) + hooks knight
-const _castSpell=castSpell;
+const _gameCastSpell=castSpell;
+const _castSpell=function(id,opts={}){
+  if(CIN?.current||!CIN||!SPELLS[id])return _gameCastSpell(id,opts);
+  const sp=SPELLS[id];
+  if(worldPaused||KNIGHT.ultT>0||(exhaustionOn&&(cooldowns[sp.group]>0||(spellCds[id]||0)>0)))return _gameCastSpell(id,opts);
+  return cinematicScope(cinematicStart(id,{origin:opts.origin||effectOrigin}),()=>_gameCastSpell(id,opts));
+};
 function castTargetInfo(){
   if(locked&&locked.isPlayerRemote)
     return {tp:locked.remoteId,tx:locked.x,ty:locked.y};
@@ -10233,6 +10297,12 @@ castSpell=function(id,opts={}){
   if(ONLINE.spectator){
     addFloat(player.px,player.py-1,'Espectador não conjura','#cdb98f'); return; }
   if(exhaustionOn&&(cooldowns[s.group]>0||(spellCds[id]||0)>0)) return;
+  if(EXT2.charging===id)return;
+  const cinematic=cinematicStart(id);
+  return cinematicScope(cinematic,()=>{
+  if(CIN?.ready()&&cinematic?.kind==='hollow'&&(!EPIC_SPELLS[id]||(lastCast.id===id&&gameTime-lastCast.at<1))){
+    epicSfx('hollow','charge'); schedulePending(.16,()=>epicSfx('hollow','impact'));
+  }
   const opening=!(lastCast.id===id&&gameTime-lastCast.at<1.0);
   const epic=!!(EPIC_SPELLS[id]&&opening);
   if(ONLINE.connected&&!ONLINE.spectator){
@@ -10264,12 +10334,14 @@ castSpell=function(id,opts={}){
     schedulePending(2.82,()=>epicSfx('steel','silence'));
   }
   doSelfCast(id,epic);
+  });
 };
 const _knightExplodeUlt=knightExplodeUlt;
 knightExplodeUlt=function(){
   const cx=player.px, cy=player.py;
   EXT2.currentSpell='kUlt'; EXT2.epicActive='kUlt';
-  try{ _knightExplodeUlt(); } finally { EXT2.currentSpell=null; EXT2.epicActive=null; }
+  const record=CIN?.events.slice().reverse().find(e=>e.id==='kUlt'&&e.origin==='self');
+  try{ cinematicScope(record,()=>_knightExplodeUlt()); } finally { EXT2.currentSpell=null; EXT2.epicActive=null; }
   epicImpactFx(cx,cy,KNIGHT.iceOn?'ice':'steel','kUlt');
   epicSfx(KNIGHT.iceOn?'ice':'steel','impact');
 };
@@ -10303,6 +10375,7 @@ function doRemoteCast(m,r,epic){
     (m.spell&&m.spell[0]==='k'?'ice':'energy');
   // suporte/cura: só visual no caster remoto, nunca mexe no estado local
   if(s.group==='healing'||s.group==='support'){
+    if(CIN?.ready()&&CIN.current){sfx(s.group==='healing'?'heal':kind==='ice'?'ice':kind);return true;}
     withEffectOrigin('other',()=>{
       const el=ELEMENTS[s.group==='healing'?'holy':kind]||ELEMENTS.holy;
       burstParticles(cx,cy-0.3,el.parts,12,1.8,el.dust);
@@ -10365,6 +10438,11 @@ function renderRemoteCast(m,r){
   if(!EXT.otherSpells){ EXT2.remoteCastsSkipped++; return false; }
   if(!SPELLS[m.spell]||!r) return false;
   EXT2.remoteCasts++;
+  const direction=DIRS[DIR_NAMES[m.dir??r.dir??2]]||[0,1];
+  const cinematic=cinematicStart(m.spell,{origin:'other',actor:r,x:m.x??r.px,y:m.y??r.py,
+    dx:direction[0],dy:direction[1],target:remoteTargetObj(m),tx:m.tx,ty:m.ty,
+    ice:!!r.ice,weapon:r.weapon||'sword'});
+  return cinematicScope(cinematic,()=>{
   const epic=!!(m.epic&&EPIC_SPELLS[m.spell]);
   if(epic&&m.spell!=='kUlt'){
     const kind=EPIC_SPELLS[m.spell].kind;
@@ -10382,6 +10460,7 @@ function renderRemoteCast(m,r){
   }
   if(epic&&m.spell==='kUlt') epicSfx('steel','charge');
   return doRemoteCast(m,r,epic);
+  });
 }
 // --- mobs sincronizados: host = menor join entre jogadores; snapshot
 // compacto frequente + full periódico/sob pedido; não-host interpola.
@@ -10721,7 +10800,44 @@ onlineSay=function(text){
 };
 extHud();
 
-window.__game={SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,spellsForPath,visibleSpells,setTab,
+// Visual-only gallery: same game camera and world, no damage/cooldowns/network.
+function previewCinematic(id){
+  if(!CIN?.ready()||!CIN.profiles[id])return false;
+  const e=cinematicStart(id,{preview:true,origin:'self',follow:false});
+  const s=SPELLS[id], [dx,dy]=dirVec(), x=player.x,y=player.y;
+  const mas=s.cat==='mas', hur=s.cat==='hur';
+  let shape=mas?masTiles(x,y):hur?hurTiles([1,3,3,5,5,5]):squareTiles(x,y,1);
+  const tiles=propagateTiles(shape,x,y,6);
+  const t=locked||aliveMobs().find(m=>Math.hypot(m.x-x,m.y-y)<5);
+  if(t){e.target=t;e.tx=t.px;e.ty=t.py;}else{e.tx=x+dx*3;e.ty=y+dy*3;}
+  if(e.mode==='chains')e.targetPoints=aliveMobs().filter(m=>tiles.some(([a,b])=>a===m.x&&b===m.y));
+  if(e.mode==='wall')e.explodeAt=gameTime+3;
+  if(e.buffEnd)e.buffEnd=gameTime+2.0;
+  const impact=()=>{CIN.impact(e,gameTime,{tiles,x:e.tx,y:e.ty});
+    if(mas)addShake(3.8,.30);
+    if(e.kind==='hollow')epicSfx('hollow','impact');
+  };
+  if(e.kind==='hollow')epicSfx('hollow','charge');
+  schedulePending(e.mode==='wall'?3:mas?.45:hur?.18:.25,impact);
+  return true;
+}
+{ const panel=document.getElementById('vfx-gallery'), select=document.getElementById('vfx-spell');
+  const open=document.getElementById('btn-vfx-gallery'), play=document.getElementById('btn-vfx-play'),
+    loop=document.getElementById('btn-vfx-repeat'), close=document.getElementById('btn-vfx-close');
+  let timer=null;
+  if(CIN&&panel&&select&&open&&play&&loop&&close){
+    for(const id of Object.keys(CIN.profiles)){const opt=document.createElement('option');opt.value=id;opt.textContent=SPELLS[id].words;select.appendChild(opt);}
+    select.value='visStrike';
+    function stop(){if(timer!==null)clearInterval(timer);timer=null;loop.textContent='Repetir: OFF';}
+    const run=()=>previewCinematic(select.value);
+    open.addEventListener('click',()=>{setMenu(false);panel.hidden=false;});
+    close.addEventListener('click',()=>{stop();panel.hidden=true;});
+    play.addEventListener('click',run);
+    loop.addEventListener('click',()=>{if(timer!==null){stop();return;}run();timer=setInterval(run,select.value==='kUlt'?4500:2100);loop.textContent='Repetir: ON';});
+    select.addEventListener('change',()=>{stop();run();});
+  }
+}
+window.__game={CIN,previewCinematic,DAYLIGHT,SPR,ATLAS_INFO,drawSpr,castSpell,setPath,player,rotworms,SPELLS,spellsForPath,visibleSpells,setTab,
   masTiles,hurTiles,squareTiles,propagateTiles,blocked,rebuildWalkable,tileFx,particles,sigils,hands,pending,orbs,auras,residues,lights,
   cycleTarget,clearLock,setLock,acquireTarget,updateVisuals,ELEMENTS,castStats,
   setExhaustion,get exhaustionOn(){return exhaustionOn},
